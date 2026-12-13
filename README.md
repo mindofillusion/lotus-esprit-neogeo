@@ -16,6 +16,8 @@ python outils/verifier-neo/test_verifier.py -v
 
 Une vérification d'en-tête ne permet pas de confirmer la compatibilité effective avec une cartouche, une version de firmware ou une machine physique. La documentation et les limitations détaillées sont dans le sous-dossier de l'outil.
 
+Des [notes d’implémentation](docs/implementation.md) détaillent le rendu, l’audio et les vérifications disponibles.
+
 ## Pistes techniques en cours
 
 Le moteur expérimental utilise des données de route précalculées et bancarisées ; la priorité est de conserver la fluidité tout en réduisant la taille de la zone programme. La compression d'un flux global ne suffit pas : la route et les objets nécessitent des accès pendant la course, avec des contraintes de mémoire et de temps processeur, particulièrement à deux joueurs. Des essais de déduplication et de chargement entre courses sont en cours ; les formats utilisés et leurs performances doivent encore être validés sur matériel réel.
