@@ -1,0 +1,321 @@
+{
+  "source": "c07b15e5d3ec14e92e95bdbbcb8e9d33e7d01314bf06a0e1181ced3a07ccde6e",
+  "profile": "speed",
+  "flags": "word",
+  "functions": {
+    "base_y_offset": {
+      "pattern": "affine",
+      "factor": 2,
+      "offset": 53660,
+      "multiply_cycles": 4,
+      "cycles": {
+        "minimum": 40,
+        "maximum": 40,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "car_stage_offset": {
+      "pattern": "affine",
+      "factor": 2,
+      "offset": 54428,
+      "multiply_cycles": 4,
+      "cycles": {
+        "minimum": 40,
+        "maximum": 40,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "cursor_fix": {
+      "pattern": "affine",
+      "factor": 3,
+      "offset": 28914,
+      "multiply_cycles": 12,
+      "cycles": {
+        "minimum": 48,
+        "maximum": 48,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "gear_limit": {
+      "pattern": "affine",
+      "factor": 38,
+      "offset": 40,
+      "multiply_cycles": 32,
+      "cycles": {
+        "minimum": 68,
+        "maximum": 68,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "grade_delta": {
+      "pattern": "affine",
+      "factor": 65534,
+      "offset": 0,
+      "multiply_cycles": 8,
+      "cycles": {
+        "minimum": 36,
+        "maximum": 36,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "horizon_column": {
+      "pattern": "affine",
+      "factor": 1024,
+      "offset": 0,
+      "multiply_cycles": 30,
+      "cycles": {
+        "minimum": 58,
+        "maximum": 58,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "label_fix": {
+      "pattern": "affine",
+      "factor": 3,
+      "offset": 28978,
+      "multiply_cycles": 12,
+      "cycles": {
+        "minimum": 48,
+        "maximum": 48,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "lane_center": {
+      "pattern": "affine",
+      "factor": 72,
+      "offset": 65464,
+      "multiply_cycles": 32,
+      "cycles": {
+        "minimum": 68,
+        "maximum": 68,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "next_column": {
+      "pattern": "affine",
+      "factor": 1,
+      "offset": 32,
+      "multiply_cycles": 0,
+      "cycles": {
+        "minimum": 36,
+        "maximum": 36,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "pattern_offset": {
+      "pattern": "affine",
+      "factor": 8,
+      "offset": 47516,
+      "multiply_cycles": 12,
+      "cycles": {
+        "minimum": 48,
+        "maximum": 48,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "pit_offset": {
+      "pattern": "affine",
+      "factor": 8,
+      "offset": 47520,
+      "multiply_cycles": 12,
+      "cycles": {
+        "minimum": 48,
+        "maximum": 48,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "pitch_origin": {
+      "pattern": "affine",
+      "factor": 65535,
+      "offset": 16,
+      "multiply_cycles": 4,
+      "cycles": {
+        "minimum": 40,
+        "maximum": 40,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "points": {
+      "pattern": "affine",
+      "factor": 65534,
+      "offset": 42,
+      "multiply_cycles": 8,
+      "cycles": {
+        "minimum": 44,
+        "maximum": 44,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "scene_offset": {
+      "pattern": "affine",
+      "factor": 12,
+      "offset": 164,
+      "multiply_cycles": 20,
+      "cycles": {
+        "minimum": 56,
+        "maximum": 56,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "sign_offset": {
+      "pattern": "affine",
+      "factor": 2,
+      "offset": 54172,
+      "multiply_cycles": 4,
+      "cycles": {
+        "minimum": 40,
+        "maximum": 40,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "view_height": {
+      "pattern": "affine",
+      "factor": 65424,
+      "offset": 224,
+      "multiply_cycles": 38,
+      "cycles": {
+        "minimum": 74,
+        "maximum": 74,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "view_top": {
+      "pattern": "affine",
+      "factor": 112,
+      "offset": 0,
+      "multiply_cycles": 34,
+      "cycles": {
+        "minimum": 62,
+        "maximum": 62,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d1",
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    },
+    "width_offset": {
+      "pattern": "affine",
+      "factor": 2,
+      "offset": 53916,
+      "multiply_cycles": 4,
+      "cycles": {
+        "minimum": 40,
+        "maximum": 40,
+        "includes_rts": true
+      },
+      "arguments": "d0.w",
+      "result": "d0.w",
+      "scratch": [
+        "d7"
+      ],
+      "ccr": "X preserved, NZ from result.w, VC zero"
+    }
+  },
+  "skipped": []
+}

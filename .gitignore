@@ -1,0 +1,16 @@
+/target/
+/export/
+/dist/
+/vendor/video68/target/
+/vendor/video68/Cargo.lock
+/data/*.bin
+/data/*.rgb
+*.adf
+*.zip
+*.exe
+*.rom
+*.ppm
+*.mask
+*.neo
+*.rgb
+__pycache__/
