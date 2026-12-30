@@ -87,4 +87,6 @@ Le script prépare les tuiles et les circuits avec Rust, compile le programme po
 
 ## Crédits
 
-Jeu original de Shaun Southern et Andrew Morris, édité par Gremlin en 1990. Adaptation Arcade réalisée par Pierre C. avec Codex. Les ressources d’origine restent celles de leurs auteurs respectifs.
+Projet indépendant dirigé par [mindofillusion](https://github.com/mindofillusion), développé avec Codex, l’agent de programmation d’OpenAI.
+
+Jeu original de Shaun Southern et Andrew Morris, édité par Gremlin en 1990. Les ressources d’origine restent celles de leurs auteurs respectifs.
