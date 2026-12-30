@@ -1,48 +1,48 @@
 297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
 309 credits (2, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
-381 grid (1, 0, 1, 9, 0, 0, 0, 0) (0, -41, 0, 0, 0, 0, 0, 0) 0
-676 solo-chase (1, 0, 1, 230, 24, 0, 0, 0) (426, -12, 99, 4, 0, 15, 0, 0) 0
-702 solo-high (1, 0, 1, 251, 24, 0, 0, 0) (570, 32, 120, 4, 1, 0, 0, 0) 0
-728 solo-hood (1, 0, 1, 273, 20, 0, 0, 0) (753, -16, 142, -4, 2, 0, 0, 0) 0
-754 solo-cockpit (1, 0, 1, 295, 24, 0, 0, 0) (964, 32, 164, 4, 3, 0, 0, 0) 0
-780 solo-retro (1, 0, 1, 316, 20, 0, 0, 0) (1194, -12, 185, -4, 4, 0, 0, 0) 0
-998 race1 (1, 0, 1, 498, 16, 0, 0, 0) (3363, -15, 230, 0, 0, 0, 0, 0) 0
-OK 1 1332 place 1 peak 85
-2148 finish (1, 0, 1, 1456, 0, 0, 1, 0) (16387, -10, 230, 0, 0, 0, 0, 1) 0
-OK 2 1766 place 1 peak 85
-OK 3 1768 place 1 peak 85
-5942 race4 (1, 3, 1, 172, 16, 0, 0, 0) (49, -12, 64, 0, 0, 8, 0, 0) 0
-OK 4 1820 place 1 peak 85
-OK 5 1760 place 1 peak 85
-OK 6 1767 place 1 peak 85
-OK 7 1814 place 1 peak 85
-13207 race8 (1, 7, 1, 172, 16, 0, 0, 0) (49, -12, 64, 0, 0, 8, 0, 0) 0
-OK 8 1768 place 1 peak 85
-OK 9 1944 place 3 peak 85
-OK 10 1771 place 1 peak 85
-OK 11 1857 place 1 peak 85
-OK 12 1916 place 2 peak 85
-OK 13 1767 place 1 peak 85
-OK 14 1768 place 1 peak 85
-OK 15 1801 place 1 peak 85
-OK 16 1767 place 1 peak 85
-OK 17 1793 place 1 peak 85
-OK 18 1768 place 1 peak 85
-OK 19 1760 place 1 peak 85
-OK 20 1773 place 1 peak 85
-OK 21 1760 place 1 peak 85
-OK 22 1753 place 1 peak 85
-OK 23 1754 place 1 peak 85
-OK 24 1767 place 1 peak 85
-44136 race25 (1, 24, 1, 172, 16, 0, 0, 0) (49, -12, 64, 0, 0, 8, 0, 0) 0
-OK 25 1760 place 1 peak 85
-OK 26 1766 place 1 peak 85
-OK 27 1754 place 1 peak 85
-OK 28 1759 place 1 peak 85
-OK 29 1767 place 1 peak 85
-OK 30 1753 place 1 peak 85
-OK 31 1909 place 2 peak 85
-OK 32 1761 place 1 peak 85
-58573 race33 (1, 32, 1, 172, 16, 0, 0, 0) (49, -12, 64, 0, 0, 8, 0, 0) 0
-OK 33 1767 place 1 peak 85
-SUCCESS 60170 85
+381 grid (1, 0, 1, 10, 0, 0, 0, 0) (0, -41, 0, 0, 0, 0, 0, 0) 0
+676 solo-chase (1, 0, 1, 234, 24, 0, 0, 0) (461, -16, 97, 4, 0, 16, 0, 0) 0
+702 solo-high (1, 0, 1, 256, 24, 0, 0, 0) (609, 32, 119, 4, 1, 0, 0, 0) 0
+728 solo-hood (1, 0, 1, 278, 20, 0, 0, 0) (791, -16, 141, -4, 2, 0, 0, 0) 0
+754 solo-cockpit (1, 0, 1, 300, 24, 0, 0, 0) (1001, 32, 163, 4, 3, 0, 0, 0) 0
+780 solo-retro (1, 0, 1, 322, 20, 0, 0, 0) (1241, -16, 185, -4, 4, 0, 0, 0) 0
+998 race1 (1, 0, 1, 506, 24, 0, 0, 0) (3490, -14, 201, 0, 0, 0, 0, 0) 0
+OK 1 1412 place 1 peak 71 flips 1193 fps 50.006 min60 50
+2228 finish (1, 0, 1, 1545, 0, 0, 1, 0) (16384, -9, 230, 0, 0, 0, 0, 1) 0
+OK 2 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 3 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+5976 race4 (1, 3, 1, 174, 16, 0, 0, 0) (57, -12, 70, 0, 0, 6, 0, 0) 0
+OK 4 1796 place 1 peak 73 flips 1517 fps 49.991 min60 50
+OK 5 1737 place 1 peak 73 flips 1467 fps 49.986 min60 50
+OK 6 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 7 1750 place 1 peak 73 flips 1478 fps 49.986 min60 50
+13107 race8 (1, 7, 1, 174, 16, 0, 0, 0) (57, -12, 70, 0, 0, 6, 0, 0) 0
+OK 8 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 9 1918 place 3 peak 73 flips 1620 fps 49.99 min60 50
+OK 10 1747 place 1 peak 73 flips 1476 fps 50.005 min60 50
+OK 11 1802 place 1 peak 73 flips 1522 fps 49.989 min60 50
+OK 12 1891 place 2 peak 73 flips 1597 fps 49.984 min60 50
+OK 13 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 14 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 15 1777 place 1 peak 73 flips 1501 fps 49.993 min60 50
+OK 16 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 17 1769 place 1 peak 73 flips 1494 fps 49.985 min60 50
+OK 18 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 19 1737 place 1 peak 73 flips 1467 fps 49.986 min60 50
+OK 20 1750 place 1 peak 73 flips 1478 fps 49.986 min60 50
+OK 21 1737 place 1 peak 73 flips 1467 fps 49.986 min60 50
+OK 22 1750 place 1 peak 73 flips 1478 fps 49.986 min60 50
+OK 23 1731 place 1 peak 73 flips 1462 fps 49.988 min60 50
+OK 24 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+43622 race25 (1, 24, 1, 174, 16, 0, 0, 0) (57, -12, 70, 0, 0, 6, 0, 0) 0
+OK 25 1737 place 1 peak 73 flips 1467 fps 49.986 min60 50
+OK 26 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 27 1731 place 1 peak 73 flips 1462 fps 49.988 min60 50
+OK 28 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 29 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+OK 30 1829 place 1 peak 73 flips 1545 fps 49.995 min60 50
+OK 31 1883 place 2 peak 73 flips 1591 fps 50.008 min60 50
+OK 32 1737 place 1 peak 73 flips 1467 fps 49.986 min60 50
+57979 race33 (1, 32, 1, 174, 16, 0, 0, 0) (57, -12, 70, 0, 0, 6, 0, 0) 0
+OK 33 1744 place 1 peak 73 flips 1473 fps 49.989 min60 50
+SUCCESS 59553 73

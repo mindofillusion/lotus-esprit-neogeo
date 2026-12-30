@@ -1,0 +1,25 @@
+//! Declare the two camera banks using the same IRSP builder as Venturi.
+use ir68_2d::assets::SpriteBank;
+use std::fs;
+include!("tiles.rs");
+fn main() {
+    // Use the portal library offline so the target needs no division.
+    let mut offsets = Vec::new();
+    for x in 0..960 {
+        offsets.extend(
+            ir68_2d::parallax(x, 960, 320, 320, false)
+                .unwrap()
+                .to_be_bytes(),
+        );
+    }
+    fs::write("sky.bin", offsets).unwrap();
+
+    let source = fs::read("c1.bin").unwrap();
+    let mut sprites = SpriteBank::new(CARS).unwrap();
+    let cars = &source[CARS as usize * 128..TREES as usize * 128];
+    for pose in cars.chunks_exact(21 * 128) {
+        sprites.push(pose, 3, [56, 48], &[0; 21]).unwrap();
+    }
+    assert_eq!(sprites.count(), 1428);
+    fs::write("cart.sprites", sprites.bytes()).unwrap();
+}

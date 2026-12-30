@@ -143,30 +143,48 @@ fn export_neo() {
         a.palette(j + 8, &rear::palette(j % 20, j >= 20));
     }
     a.mark("CARS");
-    for h in [7, 10, 14, 18, 23, 27, 31, 35, 39] {
-        for k in -10..=10 {
-            let p = rear::Pose::traffic(k * 2, 0, h);
-            let mut tile = vec![0u8; 112 * 48];
-            let x = (112 - p.w) / 2;
-            for i in 0..p.w {
-                let mut low = 0;
-                for j in 0..h {
-                    let c = p.pixels[(i + j * p.w) as usize];
-                    if c != 0 {
-                        tile[((47 - h + j) * 112 + x + i) as usize] = c;
-                        low = j;
+
+    for low in [false, true] {
+        for h in 6..=39 {
+            for k in -10..=10 {
+                // Use the original 3-degree model renders for the lower camera.
+                let p = if low {
+                    let mut stage = 0;
+                    while stage < 11 && rear::Pose::new(k * 2, false, stage + 1).h >= h {
+                        stage += 1;
+                    }
+                    rear::Pose::new(k * 2, false, stage)
+                } else {
+                    rear::Pose::traffic(k * 2, 0, h)
+                };
+                let width = (p.w * h + p.h / 2) / p.h;
+                let mut tile = vec![0u8; 112 * 48];
+                assert!(width <= 112);
+                let x = (112 - width) / 2;
+
+                for i in 0..width {
+                    let mut low = 0;
+                    for j in 0..h {
+                        let c = p.pixels[(((2 * i + 1) * p.w) / (2 * width)
+                            + ((2 * j + 1) * p.h) / (2 * h) * p.w)
+                            as usize];
+                        if c != 0 {
+                            tile[((47 - h + j) * 112 + x + i) as usize] = c;
+                            low = j;
+                        }
+                    }
+                    if low > h / 2 {
+                        for d in 1..=1 + h / 16 {
+                            let y = (47 - h + low + d).min(47);
+                            tile[(y * 112 + x + i) as usize] = 1;
+                        }
                     }
                 }
-                if low > h / 2 {
-                    for d in 1..=1 + h / 16 {
-                        let y = (47 - h + low + d).min(47);
-                        tile[(y * 112 + x + i) as usize] = 1;
-                    }
-                }
+                a.tiles(112, 48, &tile);
             }
-            a.tiles(112, 48, &tile);
         }
     }
+
     a.mark("TREES");
     for (kind, (theme, seed)) in [(1, 1), (0, 1), (2, 1), (4, 1)].into_iter().enumerate() {
         let mut p = vec![0, 0x1c2010];
@@ -179,6 +197,7 @@ fn export_neo() {
         }
     }
     let mut tracks = Vec::new();
+    let mut profiles = Vec::new();
     a.mark("SKIES");
     for course in 0..33 {
         let data = bank(course as usize);
@@ -203,24 +222,28 @@ fn export_neo() {
             p.push(scene.peak(j, c));
         }
         a.palette(52 + course as usize, &p);
+
+        // One 320-pixel cloud cycle per 960-pixel ridge cycle.
         let mut skybox = Vec::new();
         for y in 0..112 {
-            for x in 0..320 {
-                let mut v = sky(x as i32, y as i32 - 99);
-                if y >= 80 {
-                    let off = (y - 80) * 40 + x / 8;
-                    let mut k = 0;
-                    for b in 0..3 {
-                        k |= (((mountains[off + b * 3840] >> (7 - x % 8)) & 1) as usize) << b;
-                    }
-                    if k < 7 {
-                        v = scene.peak(k, ramp[k]);
-                    }
-                }
-                skybox.push(v);
+            for x in 0..640 {
+                skybox.push(sky(x % 320, y - 102));
             }
         }
-        a.image(320, 112, &p, &skybox);
+        a.image(640, 112, &p, &skybox);
+        let mut ridge = Vec::new();
+        for y in 0..32 {
+            for x in 0..1280 {
+                let x = x % 960;
+                let off = (x / 320) * 1280 + y * 40 + (x % 320) / 8;
+                let mut k = 0;
+                for b in 0..3 {
+                    k |= ((mountains[off + b * 3840] >> (7 - x % 8)) & 1) << b;
+                }
+                ridge.push(if k == 7 { 0 } else { 9 + k });
+            }
+        }
+        a.tiles(1280, 32, &ridge);
         let mut surface = vec![0];
         for k in 3..11 {
             surface.push(rgb(if k == 3 || k == 7 {
@@ -229,8 +252,23 @@ fn export_neo() {
                 col(k)
             }));
         }
-        surface.extend([0xfaf5e0, 0xdd2718, 0x182118, 0xfacf40]);
+        surface[7] = surface[3] + 0x080808;
+        surface.extend([
+            0xeeeede,
+            0x93928a,
+            0x4c4947,
+            surface[1].saturating_add(0x101010),
+        ]);
+        // Half a period later, the same pixels show the opposite verge,
+        // kerb and road. Ink 13/14 switches the broken lane markings.
+        let mut next = surface.clone();
+        for k in 1..=3 {
+            next.swap(k, k + 4);
+        }
+        surface.extend([surface[9], surface[7]]);
+        next.extend([next[3], next[9]]);
         a.palette(88 + course as usize, &surface);
+        a.palette(128 + course as usize, &next);
         for sample in 0..256 {
             let z = sample * LAP / 256;
             let (seg, _) = segment(course, z);
@@ -251,54 +289,101 @@ fn export_neo() {
             };
             tracks.push((curve + grade * 7 + tree * 32) as u8);
         }
-    }
-    a.mark("ASPHALT");
-    let road = bank(89);
-    for small in [false, true] {
-        if small {
-            a.mark("SPLIT");
+        // Preserve the physics samples. Smooth the visible road independently
+        // across the lap boundary. One record for eight units of distance.
+        let mut headings = vec![0i32; 1025];
+        for i in 0..1024 {
+            headings[i + 1] = headings[i] + bend(course, i as i32 * LAP / 1024);
         }
-        let h = if small { 80 } else { 144 };
-        let mut surface = vec![0u8; 320 * h];
-        for grade in 0..3i32 {
-            for turn in -3..=3i32 {
-                for side in -8..=8i32 {
-                    for phase in 0..4i32 {
-                        let horizon = if small {
-                            15 + 4 * (grade - 1)
-                        } else {
-                            16 + 10 * (grade - 1)
-                        };
-                        for y in 0..h as i32 {
-                            let row = &mut surface[y as usize * 320..][..320];
-                            if y < horizon {
-                                row.fill(0);
-                                continue;
-                            }
-                            let d = ((y - horizon) * 128 / (h as i32 - horizon - 4)).min(135);
-                            let w = (d * 3 / 2 + 6).clamp(14, 230);
-                            let s = 128 - d;
-                            let cx = 160 - side * (d + 4) / 8 + turn * s * s / 512;
-                            let stripe = ((8192 / (d + 5) + phase * 16) >> 5) & 1;
-                            let start = long(road, pattern_offset(w as u16) as usize) + 42;
-                            row.fill((1 + 4 * stripe) as u8);
-                            for x in (cx - w).max(0)..(cx + w).min(320) {
-                                let u = (x - cx + w) as usize;
-                                let value = pair(road, start + u / 8, 23662, u);
-                                row[x as usize] = (1 + 4 * stripe) as u8 + value as u8;
-                            }
+        let closure = (headings[1024] + 3840).div_euclid(7680) * 7680 - headings[1024];
+        for i in 0..1024 {
+            let mut curve = 0;
+            let mut slope = 0;
+            for k in -7i32..=7 {
+                let w = 8 - k.abs();
+                let z = (i as i32 + 5 + k) * LAP / 1024;
+                curve += bend(course, z) * w;
+                let (seg, _) = segment(course, z);
+                let e = data[scene_offset(seg as u16) as usize + 1] as i8;
+                slope -= e as i32 * w;
+            }
+            let turn = (curve * 80 / 30 / 64).clamp(-80, 80);
+            let grade = (slope / 12).clamp(-8, 8);
+            let heading = ((headings[i] + closure * i as i32 / 1024) / 8).rem_euclid(960);
+            profiles.extend([turn as u8, grade as u8, (heading >> 8) as u8, heading as u8]);
+        }
+    }
+    // A window of 21 columns is selected at run time, with an eight-pixel
+    // horizontal margin on each side. The MC68000 reflects left bends.
+    for small in [false, true] {
+        a.mark(if small { "SPLIT" } else { "ASPHALT" });
+        let h = if small { 48 } else { 144 };
+        let depth = if small { 40 } else { 124 };
+        let mut surface = vec![0u8; 336 * h];
+        for bend in 0..=11 {
+            for lane in -8..=8 {
+                for phase in 0..4 {
+                    for y in 0..h as i32 {
+                        let row = &mut surface[y as usize * 336..][..336];
+                        let d = (y * 128 + depth / 2) / depth;
+                        let s = 128 - d;
+                        let half = 6 + d * 3 / 2;
+                        let cx = 168 - lane * d / 8 + (bend * s * s + 1024) / 2048;
+                        // Equal lengths in world space compress into the horizon.
+                        let z = 9216 / (d + 2) + 16 * phase;
+                        let dark = (z >> 6) & 1 == 0;
+                        let edge = (half / 13).max(1);
+                        let paint = (half / 46).max(1);
+                        for (x, pixel) in row.iter_mut().enumerate() {
+                            let x = x as i32;
+                            let offset = (x - cx).abs();
+                            let grit = (x * 29 ^ y * 17 ^ z * 13) & 127;
+                            *pixel = if offset >= half {
+                                if d > 24 && grit < 3 {
+                                    12
+                                } else if dark {
+                                    1
+                                } else {
+                                    5
+                                }
+                            } else if offset >= half - edge {
+                                if dark {
+                                    2
+                                } else {
+                                    6
+                                }
+                            } else if offset >= half - edge - paint {
+                                9
+                            } else if (offset - half / 3).abs() < paint {
+                                if d < 21 {
+                                    10
+                                } else if z & 63 < 8 {
+                                    9
+                                } else if dark {
+                                    13
+                                } else {
+                                    14
+                                }
+                            } else if d > 50 && grit == 0 {
+                                11
+                            } else if dark {
+                                3
+                            } else {
+                                7
+                            };
                         }
-                        a.tiles(320, h, &surface);
                     }
+                    a.tiles(336, h, &surface);
                 }
             }
         }
     }
-    assert!(a.c.len() <= 64 * 1024 * 1024);
+    assert!(a.c.len() <= 32 * 1024 * 1024);
     println!("C-ROM {} bytes", a.c.len());
     std::fs::write(out.join("c1.bin"), a.c).unwrap();
     std::fs::write(out.join("pal.bin"), a.pal).unwrap();
     std::fs::write(out.join("track.bin"), tracks).unwrap();
+    std::fs::write(out.join("profile.bin"), profiles).unwrap();
     let mut f = std::fs::File::create(out.join("tiles.rs")).unwrap();
     write!(f, "{}", a.defs).unwrap();
 }

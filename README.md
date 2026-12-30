@@ -1,10 +1,16 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**0.8.7 · Neo Geo et Windows x64 · Rust et IR68**
+**Neo Geo 0.8.8 · Windows x64 0.8.7 · Rust et IR68**
 
-[ROM Neo Geo .neo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute.neo) · [Vidéo de la ROM sous Geolith](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-0.8.7-Neo-Geo.mp4) · [Windows x64](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute.exe) · [Archive avec sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute-0.8.7.zip) · [Empreintes SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/SHA256SUMS.txt)
+[Construction de la cartouche et mesures](neo/README.md) · [Dernière publication 0.8.7](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.7)
 
-La première cartouche jouable du projet propose 33 circuits, 20 voitures, deux tours par course et cinq caméras. Le solo occupe les 320 × 224 pixels. À deux, chaque joueur dispose de 320 × 112 pixels et peut changer de vue indépendamment. Les deux versions sont muettes. La conduite reste en adhérence, sans drift ni frein à main.
+La version 0.8.8 de la cartouche sépare le ciel du relief. Dans chaque vue, les montagnes défilent trois fois plus vite que le ciel. La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le jeu conserve les vingt couleurs de carrosserie et réduit la région graphique de 64 à 32 Mio.
+
+| Départ du circuit 04 en duo · 0.8.7 | Même grille · 0.8.8 |
+| --- | --- |
+| ![Caméra précédente](docs/neo/twins-087.png) | ![Caméra basse et ciel séparé](docs/neo/twins.png) |
+
+Le jeu propose 33 circuits, 20 voitures, deux tours par course et cinq caméras. Le solo occupe les 320 × 224 pixels. À deux, chaque joueur dispose de 320 × 112 pixels et peut changer de vue indépendamment. Les deux versions sont muettes. La conduite reste en adhérence, sans drift ni frein à main.
 
 ## Sur Neo Geo
 
@@ -24,17 +30,17 @@ Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captur
 
 En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
 
-Les essais avec commandes programmées ont couvert les 33 courses en solo et le circuit 04 en duo jusqu’à l’arrivée. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
+Les essais avec commandes programmées ont couvert les 33 courses en solo et en duo jusqu’à l’arrivée. Geolith a mesuré 49,99 images présentées par seconde en moyenne dans chaque mode. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
 
 ### Différences entre les versions
 
-La cartouche utilise des tuiles préparées à partir des ressources de la version Rust. Le 68000 met à jour le trafic, les collisions, le braquage, le classement et les caméras. La route utilise des paliers de courbure, de pente et de position latérale. L’affichage limite le nombre de concurrents proches à cinq par vue, ou trois en vue embarquée. La vue Haute réduit la taille des voitures. Les instruments, les décors et l’organisation du menu sont adaptés à la console.
+La cartouche utilise des tuiles préparées à partir des ressources de la version Rust. Le 68000 met à jour le trafic, les collisions, le braquage, le classement et les caméras. La route combine courbure, hauteur de l’horizon et défilement horizontal. Le moteur classe jusqu’à dix adversaires proches en solo, cinq en duo et trois en duo avec le tableau de bord. Le nombre affiché dépend des colonnes disponibles et de la largeur des voitures. La vue Haute réduit la taille des voitures. Les instruments, les décors et l’organisation du menu sont adaptés à la console.
 
 Windows conserve la projection ligne par ligne, le championnat avec cumul des points, la boîte manuelle en option, le parcours libre, Horizon + et la comparaison des rendus Amiga et Tribute.
 
 ## Voitures et caméras
 
-Les vues Poursuite et Haute emploient la même élévation de 12° pour le pilote et les concurrents. Vingt livrées distinguent les voitures. Les poses tiennent compte de la direction de la voie et du braquage. La force latérale suit désormais le sens des courbes à l’écran. Les vues Capot, Cockpit et Arcade complètent le choix.
+Les vues Poursuite et Haute de la cartouche utilisent les poses du modèle rendu à 12° en solo et à 3° en duo. Les concurrents emploient la même inclinaison que le pilote de chaque vue. Vingt livrées distinguent les voitures. Les poses tiennent compte de la direction de la voie et du braquage. La force latérale suit désormais le sens des courbes à l’écran. Les vues Capot, Cockpit et Arcade complètent le choix.
 
 | Poursuite | Haute | Capot |
 | --- | --- | --- |

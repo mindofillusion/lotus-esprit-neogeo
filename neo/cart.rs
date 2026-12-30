@@ -4,6 +4,14 @@ use core::ptr::{read_volatile as read, write_volatile as write};
 include!("tiles.rs");
 static COLORS: &[u8; 8192] = include_bytes!("pal.bin");
 static TRACKS: &[u8; 8448] = include_bytes!("track.bin");
+static PROFILE: &[u8; 135168] = include_bytes!("profile.bin");
+include!("layout.rs");
+
+#[repr(align(2))]
+struct Words<const N: usize>([u8; N]);
+static COLUMNS: Words<{ ((TREES - CARS) / 21 * 64) as usize }> =
+    Words(*include_bytes!("columns.bin"));
+static PARALLAX: Words<1920> = Words(*include_bytes!("sky.bin"));
 const V: *mut u16 = 0x3c0002 as _;
 #[inline(always)]
 unsafe fn addr(x: u16) {
@@ -23,65 +31,207 @@ static mut FIRST: u16 = 1;
 static mut YLIST: [u16; 188] = [0; 188];
 static mut PAGE: u16 = 1;
 static mut READY: bool = false;
-unsafe fn present() {
-    if !READY {
-        return;
-    }
-    let old = 190 - PAGE;
-    addr(0x8200 + old);
+unsafe fn hide_view(start: u16) {
+    let base = 0x8200 + start;
+    addr(base);
+    put(0);
+    addr(base + 21);
+    put(0);
+    addr(base + 42);
     let mut i = 0;
-    while i < 47 {
+    while i < 52 {
         put(0);
         put(0);
         put(0);
         put(0);
-        i += 1;
+        i += 4;
     }
-    addr(0x8200 + PAGE);
-    let list = core::ptr::addr_of!(YLIST).cast::<u16>();
-    i = 0;
-    while i < 188 {
+}
+unsafe fn show_view(start: u16, list: *const u16) {
+    let base = 0x8200 + start;
+    addr(base);
+    put(*list);
+    addr(base + 21);
+    put(*list.add(21));
+    addr(base + 42);
+    let mut i = 42;
+    while i < 94 {
         put(*list.add(i));
         put(*list.add(i + 1));
         put(*list.add(i + 2));
         put(*list.add(i + 3));
         i += 4;
     }
+}
+unsafe fn present() {
+    if !READY {
+        return;
+    }
+    let old = 190 - PAGE;
+
+    let list = core::ptr::addr_of!(YLIST).cast::<u16>();
+    if LOTUS.page == 1 {
+        // Permanent links were installed in both pages at the start.
+        // During blanking only the strip heads and the moving objects change.
+        hide_view(old);
+        if LOTUS.players == 2 {
+            hide_view(old + 94);
+        }
+        show_view(PAGE, list);
+        if LOTUS.players == 2 {
+            show_view(PAGE + 94, list.add(94));
+        }
+    } else {
+        addr(0x8200 + old);
+        let mut i = 0;
+        while i < 188 {
+            put(0);
+            i += 1;
+        }
+        addr(0x8200 + PAGE);
+        i = 0;
+        while i < 188 {
+            put(*list.add(i));
+            i += 1;
+        }
+    }
     PAGE = old;
     READY = false;
 }
+#[inline(never)]
 unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
+    if FIRST + w > 189 {
+        return;
+    }
     let first = FIRST + PAGE - 1;
+    let reflect = pal & 0x8000 != 0;
+    let attribute = (pal << 8) | (pal >> 15);
+    let skip = if w == 21 && h == 5 && pal < 88 { 2 } else { 0 };
     let list = core::ptr::addr_of_mut!(YLIST)
         .cast::<u16>()
         .add((FIRST - 1) as usize);
     FIRST += w;
     let yy = ((504 - y) as u16) << 7 | h;
-    let mut i = 0;
-    while i < w {
-        *list.add(i as usize) = yy;
-        i += 1;
-    }
+
+    // Chained SCB3 strips inherit the previous column's Y and size.
+    // Mirrored roads keep explicit X coordinates in descending order.
     addr(0x8400 + first);
-    let mut xx = (x as u16) << 7;
-    i = 0;
-    while i < w {
-        put(xx);
-        xx += 2048;
-        i += 1;
-    }
-    let mut t = tile;
-    i = 0;
-    while i < w {
-        addr((first + i) << 6);
-        let mut j = 0;
-        while j < h {
-            put(t as u16);
-            put((pal << 8) | ((t >> 16) as u16) << 4);
-            t += 1;
-            j += 1;
+    if reflect {
+        let mut xx = ((x + 320) as u16) << 7;
+        let mut count = 0;
+        while count < w {
+            *list.add(count as usize) = yy;
+            put(xx);
+            xx -= 2048;
+            count += 1;
         }
-        i += 1;
+    } else {
+        *list = yy;
+        put((x as u16) << 7);
+        let mut count = 1;
+        while count < w && !(w == 21 && pal < 88) {
+            *list.add(count as usize) = 64;
+            count += 1;
+        }
+    }
+    // The three fixed strips occupy the same slots on each back page.
+    // X and Y keep moving even when the tile map can be reused.
+    if w == 21 {
+        let slot = (if PAGE == 1 { 0 } else { 6 })
+            + (if first >= PAGE + 94 { 3 } else { 0 })
+            + (if pal >= 88 {
+                2
+            } else if h == 2 {
+                1
+            } else {
+                0
+            });
+        let key = tile | ((pal as u32 & 0x8000) << 16) | (((pal & 128) as u32) << 16);
+        let cell = core::ptr::addr_of_mut!(CACHE).cast::<u32>().add(slot);
+        if *cell == key {
+            return;
+        }
+        *cell = key;
+    }
+    let at = first << 6;
+    if tile as u16 > 0xffff - 280 {
+        upload_slow(tile, attribute, at, w, h, skip);
+        return;
+    }
+    let a = attribute | ((tile >> 16) as u16) << 4;
+    match h {
+        2 => upload::<2>(tile as u16, a, at, w, 2),
+        3 => upload::<3>(tile as u16, a, at, w, 3),
+        4 => upload::<4>(tile as u16, a, at, w, 4 + skip as u16),
+        5 => upload::<5>(tile as u16, a, at, w, 7),
+        6 => upload::<6>(tile as u16, a, at, w, 6),
+        7 => upload::<7>(tile as u16, a, at, w, 7),
+        9 => upload::<9>(tile as u16, a, at, w, 9),
+        _ => upload_slow(tile, attribute, at, w, h, skip),
+    }
+}
+static mut CACHE: [u32; 12] = [0; 12];
+#[inline(never)]
+unsafe fn upload<const H: u16>(mut tile: u16, a: u16, mut at: u16, mut width: u16, pitch: u16) {
+    while width != 0 {
+        addr(at);
+        if H > 0 {
+            put(tile + 0);
+            put(a);
+        }
+        if H > 1 {
+            put(tile + 1);
+            put(a);
+        }
+        if H > 2 {
+            put(tile + 2);
+            put(a);
+        }
+        if H > 3 {
+            put(tile + 3);
+            put(a);
+        }
+        if H > 4 {
+            put(tile + 4);
+            put(a);
+        }
+        if H > 5 {
+            put(tile + 5);
+            put(a);
+        }
+        if H > 6 {
+            put(tile + 6);
+            put(a);
+        }
+        if H > 7 {
+            put(tile + 7);
+            put(a);
+        }
+        if H > 8 {
+            put(tile + 8);
+            put(a);
+        }
+        tile += pitch;
+        at += 64;
+        width -= 1;
+    }
+}
+// The high tile bits in the attribute word can change within a strip.
+#[inline(never)]
+unsafe fn upload_slow(mut t: u32, a: u16, mut at: u16, w: u16, h: u16, skip: u32) {
+    let mut rem = w;
+    while rem > 0 {
+        rem -= 1;
+        addr(at);
+        let mut rows = h;
+        while rows > 0 {
+            rows -= 1;
+            put(t as u16);
+            put(a | ((t >> 16) as u16) << 4);
+            t += 1;
+        }
+        t += skip;
+        at += 64;
     }
 }
 unsafe fn text(x: u16, y: u16, p: u16, s: &[u8]) {
@@ -112,6 +262,7 @@ unsafe fn number(x: u16, y: u16, v: u16) {
     stride(1);
 }
 unsafe fn clear() {
+    CACHE = [0; 12];
     addr(0x7000);
     for _ in 0..1280 {
         put(0);
@@ -207,9 +358,32 @@ pub unsafe extern "C" fn ir68_init() {
 }
 unsafe fn start() {
     clear();
+    // Identical placement of both panorama strips in each view/page.
+    let mut head = 0x8201;
+    while head < 0x8201 + 376 {
+        addr(head + 1);
+        for _ in 0..20 {
+            put(64);
+        }
+        addr(head + 22);
+        for _ in 0..20 {
+            put(64);
+        }
+        head += 94;
+    }
     LOTUS.page = 1;
     LOTUS.time = 0;
     LOTUS.rank = 0;
+
+    text(0, 0, 0, b" P1     KM/H   POS       LAP    CAM     ");
+    text(2, 0, 2, b"1");
+    if LOTUS.players == 1 {
+        text(0, 1, 0, b" GEAR   RPM             FUEL           ");
+    } else {
+        text(0, 14, 0, b" P2     KM/H   POS       LAP    CAM     ");
+        text(2, 14, 2, b"2");
+    }
+    CLOCK = ir68_3d::timeline::Pal::new();
     LOTUS.pause = 0;
     let mut side = -41i16;
     for i in 0..20u16 {
@@ -348,48 +522,121 @@ unsafe fn contacts(i: u16) -> u16 {
     }
     rank
 }
-unsafe extern "C" fn vehicle(x: i16, y: i16, kind: u16, angle: i16, paint: u16) {
-    let tile = (kind * 21 + (angle.clamp(-10, 10) + 10) as u16) * 21;
-    draw(CARS + tile as u32, 8 + paint, x - 56, y - 48, 7, 3)
+// Match the road atlas, with 16-bit intermediates even in the outer lanes.
+#[inline(always)]
+fn axis(lane: i16, fine: i16, turn: i16, d: i16) -> i16 {
+    let s = 128 - d;
+    let bend = ((((s * s) >> 4) * turn.abs()) + 64) >> 7;
+    160 - fine - lane * d / 8 + if turn < 0 { -bend } else { bend }
 }
-static mut NEAR: [i16; 10] = [0; 10];
+unsafe extern "C" fn vehicle(x: i16, y: i16, size: u16, angle: u16, paint: u16, limit: u16) {
+    let frame = (if LOTUS.players == 2 { 714 } else { 0 })
+        + (size - 6) * 21
+        + ((angle as i16).clamp(-10, 10) + 10) as u16;
+    // IR68 sprites68 gives each column its own top and occupied height.
+    let mut col = COLUMNS.0.as_ptr().cast::<u16>().add((frame as usize) << 5);
+    let count = *col;
+    if FIRST + count > limit {
+        return;
+    }
+    let first = FIRST + PAGE - 1;
+    let mut list = core::ptr::addr_of_mut!(YLIST)
+        .cast::<u16>()
+        .add((FIRST - 1) as usize);
+    FIRST += count;
+    let mut xx = ((x + *col.add(1) as i16) as u16) << 7;
+    col = col.add(2);
+    addr(0x8400 + first);
+    let mut left = count;
+    while left > 0 {
+        left -= 1;
+        put(xx);
+        xx += 2048;
+    }
+    let mut address = first << 6;
+    let attr = (8 + paint) << 8;
+    let base = ((504 - y) as u16) << 7;
+    let mut left = count;
+    while left > 0 {
+        left -= 1;
+        let v = *col;
+        *list = base + v;
+        addr(address);
+        put(*col.add(1));
+        put(attr);
+        if v & 63 > 1 {
+            put(*col.add(2));
+            put(attr);
+        }
+        if v & 63 > 2 {
+            put(*col.add(3));
+            put(attr);
+        }
+        address += 64;
+        list = list.add(1);
+        col = col.add(4);
+    }
+}
+const VISIBLE: usize = 10;
+static mut NEAR: [i16; VISIBLE * 2] = [0; VISIBLE * 2];
 unsafe fn render(id: u16, pos: u16) {
+    let view_start = FIRST;
     let p = *car(id);
     let split = LOTUS.players == 2;
     let y = if id == 0 { 0 } else { 112 };
     let height = if split { 112 } else { 224 };
     let t = sample(p.z);
-    let k = t & 31;
-    let turn = curve(t);
-    let grade = if k >= 14 {
-        1
-    } else if k < 7 {
-        -1
-    } else {
-        0
-    };
+    let at = ((LOTUS.course as usize) << 12) | (((p.z as usize >> 3) & 1023) << 2);
+    let spec = PROFILE.as_ptr().add(at);
+    let aim = *spec as i8 as i16;
+    let rise = *spec.add(1) as i8 as i16;
+    let heading = ((*spec.add(2) as u16) << 8) | *spec.add(3) as u16;
+    let clouds = *PARALLAX.0.as_ptr().cast::<u16>().add(heading as usize);
+    let plane = SKIES - SAVED + LOTUS.course as u32 * 440;
+    let sky = plane + ((clouds >> 4) * 7) as u32;
+    let horizon = if split { 68 + (rise >> 1) } else { 96 + rise };
+    let depth = if split { 40 } else { 124 };
+    // Keep the near point fixed to the driver's exact position. Compensate
+    // the camera's fine scroll at the vanishing point with the bend index.
     let lane = ((p.x + 8) >> 4).clamp(-8, 8);
-    let tile = ((k * 17 + (8 + lane) as u16) * 4 + ((p.z >> 4) & 3)) as u32;
-    let sky = SKIES + LOTUS.course as u32 * 140;
-    if split {
-        // Use the bottom of the panorama in both halves.
-        for i in 0..20i16 {
-            draw(sky + i as u32 * 7 + 4, 52 + LOTUS.course, i * 16, y, 1, 3);
-        }
-        draw(SPLIT + tile * 100, 88 + LOTUS.course, 0, y + 32, 20, 5);
-    } else {
-        draw(sky, 52 + LOTUS.course, 0, y, 20, 7);
-        draw(ASPHALT + tile * 180, 88 + LOTUS.course, 0, y + 80, 20, 9);
-    }
-    let horizon = if split {
-        47 + 4 * grade
-    } else {
-        96 + 10 * grade
-    };
-    let depth = height - horizon - 4;
+    let fine = p.x - lane * 16;
+    let turn = (aim + fine + 4) >> 3;
+    let mirrored = turn < 0;
+    let side = if mirrored { -lane } else { lane };
+    let idx = ((turn.abs() * 17 + 8 + side) * 4) as u16 + ((p.z >> 4) & 3);
+    let base = if split { SPLIT } else { ASPHALT };
+    let pitch = if split { 63 } else { 189 };
+    let flag = if mirrored { 0x8000 } else { 0 };
+    draw(
+        sky + if split { 2 } else { 0 },
+        52 + LOTUS.course,
+        -((clouds & 15) as i16),
+        if split { y } else { rise - 8 },
+        21,
+        if split { 5 } else { 7 },
+    );
+    draw(
+        plane + 280 + ((heading >> 4) * 2) as u32,
+        52 + LOTUS.course,
+        -((heading & 15) as i16),
+        y + horizon - 24,
+        21,
+        2,
+    );
+    draw(
+        base - SAVED + idx as u32 * pitch,
+        (if p.z & 64 == 0 { 88 } else { 128 }) + LOTUS.course + flag,
+        -8 - fine,
+        y + horizon,
+        21,
+        if split { 3 } else { 9 },
+    );
     let cockpit = p.view == 2 || p.view == 3;
     let kind = t >> 5;
-    for j in 0..(if cockpit { 1 } else { 2 }) {
+    let mut tree = 0;
+    while tree < (if cockpit { 0 } else { 2 }) {
+        let j = tree;
+        tree += 1;
         let d = (ir68_traffic::gap(0, 0, p.z + j * 83, 0) & 255) as i16;
         let u = 6 + (((d as u16) * (d as u16)) >> 9) as i16;
         let side = if ((p.z + j * 83) >> 8 ^ j) & 1 == 0 {
@@ -397,25 +644,39 @@ unsafe fn render(id: u16, pos: u16) {
         } else {
             1
         };
-        let x = 160 - lane * (u + 4) / 8 + turn * (128 - u) * (128 - u) / 512 + side * (u * 2 + 14);
+        let x = axis(lane, fine, turn, u) + side * (u * 2 + 14);
         let sz = ((u >> 4) as u16).min(if split { 3 } else { 7 });
         let foot = horizon + ((depth * u) >> 7);
+        let trim = if sz < 2 {
+            2
+        } else if sz < 6 {
+            1
+        } else {
+            0
+        };
         if x >= -28 && x < 348 && (!split || id == 0 || foot >= (sz as i16 + 1) * 16) {
             draw(
-                TREES + ((kind * 8 + sz) * 30) as u32,
+                TREES - SAVED + ((kind * 8 + sz) * 30 + trim * 6) as u32,
                 48 + kind,
-                x - 40,
+                x - 40 + trim as i16 * 16,
                 y + foot - 96,
-                5,
+                5 - trim * 2,
                 6,
             );
         }
     }
     let gap = core::ptr::addr_of_mut!(NEAR).cast::<i16>();
-    let order = gap.add(5).cast::<u16>();
-    for j in 0..5 {
-        write(gap.add(j), 1024);
-    }
+    let order = gap.add(VISIBLE).cast::<u16>();
+    let mut used = 0usize;
+    let capacity = if split {
+        if cockpit {
+            3
+        } else {
+            5
+        }
+    } else {
+        VISIBLE
+    };
     let mut index = 0u16;
     while index < 20 {
         let j = index;
@@ -428,9 +689,14 @@ unsafe fn render(id: u16, pos: u16) {
         if dz < -7 || dz > 720 || (dz < 22 && (p.x - q.x).abs() < 34) {
             continue;
         }
-        let mut l = 4usize;
-        if dz >= read(gap.add(4)) {
-            continue;
+        let mut l = used;
+        if l == capacity {
+            l -= 1;
+            if dz >= read(gap.add(l)) {
+                continue;
+            }
+        } else {
+            used += 1;
         }
         while l > 0 && read(gap.add(l - 1)) > dz {
             write(gap.add(l), read(gap.add(l - 1)));
@@ -440,7 +706,8 @@ unsafe fn render(id: u16, pos: u16) {
         write(gap.add(l), dz);
         write(order.add(l), j);
     }
-    let mut l = if cockpit { 3 } else { 5 };
+    let mut l = used;
+    let limit = view_start + 94 - if cockpit { 20 } else { 7 };
     while l > 0 {
         l -= 1;
         let dz = read(gap.add(l));
@@ -450,15 +717,21 @@ unsafe fn render(id: u16, pos: u16) {
         let j = read(order.add(l));
         let q = &*car(j);
         let d = *DIST.get_unchecked(((dz.max(0) as u16) >> 2) as usize) as i16;
-        let x = 160 + ((q.x - lane * 16) * (d + 4) >> 7) + turn * (128 - d) * (128 - d) / 512;
+        let x = axis(lane, fine, turn, d) + ((q.x * d) >> 7);
         let foot = horizon + ((depth * d) >> 7);
-        let mut step = (d >> 4) as u16;
-        if p.view == 1 {
-            step = (step * 3) >> 2;
-        }
-        let yaw = ((lane * 16 - q.x) >> 4) + (turn * (128 - d) >> 6) + q.steer / 4;
-        if x > -40 && x < 360 {
-            vehicle(x, y + foot, step, yaw, j + q.brake);
+        let scale = if p.view == 1 { 31 } else { 39 };
+        let size = ((d * scale + 64) >> 7).clamp(6, 39) as u16;
+        // The instantaneous road tangent and the car's axle spacing use
+        // the same sign, independently of position on the screen.
+        let yaw = ((lane * 16 - q.x) >> 4) + (turn * (128 - d) >> 8) + q.steer / 4;
+        if x > -48 && x < 368 {
+            // Reserve the nearest car when a dashboard takes twenty columns.
+            if l == 0
+                || (cockpit && FIRST + 7 + 3 <= limit)
+                || (!cockpit && (l < 3 || FIRST + 18 <= limit))
+            {
+                vehicle(x, y + foot, size, yaw as u16, j + q.brake, limit);
+            }
         }
     }
     let floor = y + height - 5;
@@ -466,9 +739,10 @@ unsafe fn render(id: u16, pos: u16) {
         0 | 1 => vehicle(
             160,
             floor,
-            if p.view == 0 { 8 } else { 6 },
-            p.steer,
+            if p.view == 0 { 39 } else { 31 },
+            p.steer as u16,
             id + p.brake,
+            189,
         ),
         4 => draw(OLD + ((p.steer + 4) * 18) as u32, 5, 112, floor - 48, 6, 3),
         _ => {
@@ -485,8 +759,6 @@ unsafe fn render(id: u16, pos: u16) {
         }
     }
     let row = id * 14;
-    text(0, row, 0, b" P1     KM/H   POS       LAP    CAM     ");
-    text(2, row, 2, &[49 + id as u8]);
     number(4, row, p.speed as u16);
     number(19, row, if p.place > 0 { p.place } else { pos });
     text(29, row, 2, &[49 + ((p.z >> 13).min(1)) as u8]);
@@ -520,7 +792,7 @@ unsafe fn render(id: u16, pos: u16) {
         } else {
             5
         };
-        text(0, 1, 0, b" GEAR   RPM             FUEL           ");
+
         text(6, 1, 2, &[48 + gear as u8]);
         let rev = (p.speed - ((gear - 1) * 38)).max(0) as u16;
         stride(32);
@@ -557,7 +829,7 @@ static DIST: [u8; 181] = {
     a
 };
 static mut PREV: u16 = 0;
-static mut FRACTION: u16 = 0;
+static mut CLOCK: ir68_3d::timeline::Pal = ir68_3d::timeline::Pal::new();
 #[no_mangle]
 pub unsafe extern "C" fn ir68_frame() {
     present();
@@ -602,7 +874,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.7");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.8");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
@@ -660,11 +932,16 @@ pub unsafe extern "C" fn ir68_frame() {
                 return;
             }
         }
-        FRACTION += delta * 5;
+        let mut elapsed = delta;
+        let mut changed = (edge | next) & 64 != 0;
         let mut button = edge;
         let mut button2 = next;
-        while FRACTION >= 6 {
-            FRACTION -= 6;
+        while elapsed > 0 {
+            elapsed -= 1;
+            if !(*core::ptr::addr_of_mut!(CLOCK)).advance() {
+                continue;
+            }
+            changed = true;
             LOTUS.time = LOTUS.time.saturating_add(1);
             drive(0, keys, button);
             drive(1, other, button2);
@@ -688,18 +965,32 @@ pub unsafe extern "C" fn ir68_frame() {
                 c.view = 0;
             }
         }
+        if !changed {
+            return;
+        }
         let place = contacts(0);
         if LOTUS.players == 2 {
             let second = contacts(1);
             render(0, place);
+            while FIRST < 95 {
+                *core::ptr::addr_of_mut!(YLIST)
+                    .cast::<u16>()
+                    .add((FIRST - 1) as usize) = 0;
+                FIRST += 1;
+            }
             render(1, second);
         } else {
             render(0, place);
         }
     }
+    let end = if LOTUS.page == 1 && LOTUS.players == 1 {
+        94
+    } else {
+        188
+    };
     let mut i = (FIRST - 1) as usize;
     let list = core::ptr::addr_of_mut!(YLIST).cast::<u16>();
-    while i < 188 {
+    while i < end {
         *list.add(i) = 0;
         i += 1;
     }

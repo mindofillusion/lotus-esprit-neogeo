@@ -19,9 +19,12 @@ def tick(j=0,k=0):
  state=struct.unpack('>8H',raw[:16])
  me=struct.unpack('>Hhhh4H',raw[16:32])
  peer=struct.unpack('>Hhhh4H',raw[32:])
- if state[0]==1 and n%6==0:
+ if state[0]==1 and (n%6==0 or 'dense' in sys.argv):
   span=[0]*225
+  head=0
   for a in struct.unpack('<381H',C.string_at(d.vram()+0x10400,762)):
+   if a&64:a=head
+   else:head=a
    if not a&63:continue
    y=(504-(a>>7))&511
    if y>=320:y-=512
@@ -49,21 +52,23 @@ for i in range(800):
 go(14);snap("title")
 def press(k):
  go(6,k);go(6)
+def active():
+ return bool(C.c_uint16.from_address(d.vram()+0x10402).value)
 def bot(p,x):
  return 16|(4 if p[1]>x+7 else 8 if p[1]<x-7 else 0)
 if 'capture' in sys.argv:
  with open('target/neo/demo.bgra','wb') as record:
   go(80)
   press(16)
-  for t in range(940):
-   tick(bot(me,-8)|(64 if t in (400,401,402,530,531,532,660,661,662,790,791,792) else 0))
+  for t in range(1070):
+   tick(bot(me,-8)|(64 if t in (540,541,542,690,691,692,820,821,822,950,951,952) else 0))
   record=None
   press(128);press(32);press(32)
   for _ in range(3):press(8)
-  press(16);go(180,0x1010)
+  press(16);go(65,0x1010)
   assert state[:3]==(1,3,2)
  with open('target/neo/demo.bgra','ab') as record:
-  for t in range(440):tick(bot(me,-45)|((bot(peer,44)|(64 if 175<=t<180 else 0))<<8))
+  for t in range(950):tick(bot(me,-45)|((bot(peer,44)|(64 if 615<=t<620 else 0))<<8))
  sys.exit(0)
 pair='duo' in sys.argv
 if pair:press(32)
@@ -74,14 +79,14 @@ press(128);assert state[0]==3
 press(16);assert state[0]==0
 press(4);assert state[1]==32
 press(8);assert state[1]==0
-if pair:
+if pair and 'full' not in sys.argv:
  for _ in range(3):press(8)
 press(16)
 assert state[0]==1 and state[2]==1+int(pair)
 snap('twins' if pair else 'grid')
 assert (me[:2],peer[:2])==((0,-41),(1,41)),(me,peer)
-for trial in range(1 if pair or 'full' not in sys.argv else 33):
- assert state[1]==(3 if pair else trial)
+for trial in range(33 if 'full' in sys.argv else 1):
+ assert state[1]==(3 if pair and 'full' not in sys.argv else trial)
  if trial==0:
   go(240,16)
   press(128);saved=me
@@ -94,17 +99,23 @@ for trial in range(1 if pair or 'full' not in sys.argv else 33):
   assert me[4]==0
   go(10,32)
   assert me[6]==20
+ pages=[]
+ prev=active()
  for frame in range(4500):
   if me[7] and (not pair or peer[7]):break
   tick(bot(me,-44 if pair else -5)|(64 if pair and frame%450<5 else 0)|((bot(peer,44)|(64 if frame%340<6 else 0))<<8 if pair else 0))
+  now=active();pages.append(int(now!=prev));prev=now
   assert state[0]==1 and me[2]<=230 and abs(me[1])<=130,(state,me,n)
   if frame==195 and trial in [0,3,7,24,32]:snap(('duel' if pair else 'race')+str(state[1]+1))
  else:raise AssertionError((state,me,peer))
  go(14)
  assert 1<=me[7]<=20 and me[0]>=16384 and (not pair or peer[0]>=16384)
- print('OK',state[1]+1,frame,'place',me[7],'peak',peak,flush=True)
+ fps=12000000/202752
+ rate=round(fps*sum(pages)/len(pages),3)
+ low=min(sum(pages[i:i+60]) for i in range(0,len(pages)-59,60))
+ print('OK',state[1]+1,frame,'place',me[7],'peak',peak,'flips',sum(pages),'fps',rate,'min60',low,flush=True)
  if trial==0:snap('finish2' if pair else 'finish')
  assert peak<=96,peak
- if pair:press(32);assert state[0]==0
+ if pair and ('full' not in sys.argv or trial==32):press(32);assert state[0]==0
  else:press(16);assert state[1]==(trial+1)%33 and state[0]==1
 print('SUCCESS',n,peak)
