@@ -6,24 +6,32 @@ Cette réécriture reprend les circuits et le rendu de la version Amiga avec une
 
 Le programme Windows est jouable et muet. Le dépôt fournit aussi 18 routines exportées pour Motorola 68000. La ROM Neo Geo reste à construire et à valider sur matériel.
 
-## Construire et jouer
+## Jouer sous Windows
 
-Installer [Rust pour Windows](https://rustup.rs/) avec la cible x64 MSVC et les outils de compilation Visual C++. Ouvrir PowerShell à la racine des sources. Le premier lancement de Cargo télécharge les dépendances verrouillées.
+[Télécharger le jeu pour Windows x64](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.6.1/Lotus-the-tribute.exe) · [Paquet complet avec sources et comparateur](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.6.1/Lotus-the-tribute-0.6.1.zip)
 
-Le dépôt public ne contient ni disquette, ni graphismes extraits, ni exécutable qui les embarque. Fournir une image ADF décompressée de 901 120 octets de l’édition Angels. Le script contrôle son empreinte avant de la lire. L’ADF reste intact.
+Lancer **Lotus-the-tribute.exe**. Les données de course et les quatre écrans Arcade sont intégrés. Aucune disquette ni installation de Rust n’est nécessaire pour jouer.
+
+![Accueil Arcade avec la signature the tribute](Accueil.png) ![Course en solo](Course.png)
+
+## Évolution des graphismes
+
+**Les graphismes d’origine de la version Amiga seront progressivement remplacés par des versions améliorées dans un futur proche.** La version 0.6.1 utilise encore les dessins d’origine pour les voitures, les instruments et les décors. Le mode **Horizon +** (F3) étend déjà la distance de vue et enrichit les bords de piste en réutilisant ces éléments.
+
+| Vue de référence | Horizon + au même endroit |
+| --- | --- |
+| ![Virage en vue de référence](Virage.png) | ![Décors supplémentaires dans le même virage](Horizon.png) |
+
+## Compiler sous Windows
+
+Installer [Rust pour Windows](https://rustup.rs/) avec la cible x64 MSVC et les outils de compilation Visual C++. Dans PowerShell, depuis la racine du dépôt, exécuter les commandes suivantes.
 
 ~~~powershell
-./build.ps1 -Adf 'D:\Amiga\Lotus.adf' -Test
+./build.ps1 -Test
 & './dist/Lotus Esprit Turbo Challenge - the tribute.exe'
 ~~~
 
-Cette commande produit des menus dessinés en Rust avec la signature manuscrite « the tribute ». Pour retrouver également le logo et les quatre écrans de la version Arcade, fournir le dossier data du paquet Arcade 0.6.1 contenant ui0.rgb à ui3.rgb. Le script vérifie les quatre fichiers et active la fonctionnalité Cargo arcade-ui.
-
-~~~powershell
-./build.ps1 -Adf 'D:\Amiga\Lotus.adf' -ArcadeData 'D:\Arcade\tribute\data' -Test
-~~~
-
-Les deux configurations utilisent les mêmes circuits, véhicules et instruments en course. Si la vérification échoue, contrôler l’édition de la disquette et la provenance des écrans dans les [notes techniques](docs/validation.md). Les données locales sont intégrées à la compilation. Après un changement de ressources, relancer le script.
+Le premier lancement de Cargo télécharge les dépendances verrouillées. Pour compiler directement, utiliser `cargo build --release --locked`. Les menus Arcade sont activés par défaut. L’option Cargo `--no-default-features` permet de tester les menus dessinés en Rust. L’argument facultatif `-Adf` du script sert à réextraire la banque depuis une disquette compatible. Voir les [notes techniques](docs/validation.md).
 
 ## Commandes
 

@@ -2,3 +2,5 @@
 *.bin binary
 *.rgba binary
 *.rgb binary
+*.png binary
+*.exe binary

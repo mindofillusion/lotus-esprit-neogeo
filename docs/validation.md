@@ -10,7 +10,7 @@ F2 depuis l’accueil ouvre le parcours libre au circuit 02, position 0640. Main
 
 ## Comparer les passages
 
-Le comparateur hors ligne Comparer.html est réservé au paquet local contenant les captures. Les résultats numériques figurent dans [images.csv](../mesures/images.csv). Les deux images sont à la résolution de référence de 320 × 96 pixels. Le curseur parcourt 314 paires et le volet inférieur montre les différences. La vue solo en 320 × 224 recalcule la perspective sur une surface plus haute. Ses pixels ne sont pas inclus dans le score.
+Après téléchargement, ouvrir [Comparer.html](../Comparer.html) dans un navigateur. Les captures sont intégrées au fichier. Les résultats numériques figurent dans [images.csv](../mesures/images.csv). Les deux images sont à la résolution de référence de 320 × 96 pixels. Le curseur parcourt 314 paires et le volet inférieur montre les différences. La vue solo en 320 × 224 recalcule la perspective sur une surface plus haute. Ses pixels ne sont pas inclus dans le score.
 
 Le banc utilise PUAE 5.3.1 f239f06, modèle A500 PAL et Kickstart 1.3. Sur une copie de travail de l’ADF, le bloc du second circuit de 1 556 octets a remplacé celui du premier à partir de 0x2c00 pour accéder directement au relief. Les 116 entrées du circuit chargé ont été contrôlées. L’ADF original est resté intact. Empreinte SHA-256 de la copie de test d47819e7dcdc9bf88e839d56aed2775e080cc1e7335996fae228a47513a629f3.
 
@@ -20,13 +20,13 @@ Les mesures avant et après correction se trouvent dans mesures/avant.csv et mes
 
 Sur les 314 paires de mesures/images.csv, 9 644 896 pixels sur 9 646 080 sont identiques en RVB 4 bits par canal, soit 99,9877 %. Les 200 images entièrement identiques et les 114 autres comptent toutes dans ce score. Le maximum est de 46 écarts par vue. Un second rendu Rust sans concurrents isole 23 799 pixels modifiés par les adversaires sur 172 images. Parmi eux, 49 diffèrent de l’Amiga. Ce masque ne repère pas un éventuel véhicule entièrement absent du rendu Rust. La bande droite de 42 pixels comprend les instruments et leur arrière-plan. Elle présente 200 écarts au total. Sur cet enregistrement le joueur reste en première et en 20e position, ce qui limite la validation des rapports et des rangs.
 
-Le mode de référence associe les 17 tailles de voitures à leur angle, utilise une profondeur à 16 bits fractionnaires et trie les voitures et les objets de la route ensemble. En mode F3, les emplacements libres accueillent aussi des groupes de décors locaux à différentes distances du bord. Dans le paquet local, Virage.png et Horizon.png montrent la même position. Course.png montre une partie simulée par Rust. La grille de vingt pilotes comprend un ou deux joueurs. Le barème Arcade attribue 40 points au premier et 2 au dernier par pas de deux.
+Le mode de référence associe les 17 tailles de voitures à leur angle, utilise une profondeur à 16 bits fractionnaires et trie les voitures et les objets de la route ensemble. En mode F3, les emplacements libres accueillent aussi des groupes de décors locaux à différentes distances du bord. À la racine du projet, Virage.png et Horizon.png montrent la même position. Course.png montre une partie simulée par Rust. La grille de vingt pilotes comprend un ou deux joueurs. Le barème Arcade attribue 40 points au premier et 2 au dernier par pas de deux.
 
 Le test replay utilise mesures/circuit02.bin. Seules les coordonnées et les valeurs nécessaires au contrôle ont été conservées. Pour sortir un nouveau CSV, définir LOTUS_CSV avec le chemin du fichier voulu avant de lancer cargo test --release --lib replay. Le test same_passages utilise aussi mesures/trafic.bin et écrit native.rgb et traffic.mask dans le répertoire FRAMES si cette variable est renseignée. Chaque relevé de trafic occupe 134 octets en ordre grand-boutiste. Les dix mots décrivent la vitesse, le braquage signé, le carburant, le rang, le rapport à partir de zéro, le résidu de phase, le segment et la phase du ciel, la progression et la vitesse pour le compte-tours. Suivent 19 couples de profondeur relative Q16 sur 32 bits et de déplacement latéral signé sur 16 bits. Les enregistrements du banc ne font pas partie de l’exécutable.
 
 ## Jouer sous Windows x64
 
-Lancer « Lotus Esprit Turbo Challenge - the tribute.exe ». Toutes les données requises sont incorporées. Deux pressions sur Entrée lancent la première course en solo. Pour le duo, choisir Settings, descendre à Players, appuyer sur Entrée, revenir par Échap et choisir Play Game. Le jeu est muet, y compris à l’écran de sélection musicale.
+Lancer le fichier [windows/Lotus-the-tribute.exe](../windows/Lotus-the-tribute.exe) ou sa copie compilée dans dist. Toutes les données requises sont incorporées. Deux pressions sur Entrée lancent la première course en solo. Pour le duo, choisir Settings, descendre à Players, appuyer sur Entrée, revenir par Échap et choisir Play Game. Le jeu est muet, y compris à l’écran de sélection musicale.
 
 La course utilise toute la surface de 320 × 224 pixels en solo et deux vues de 320 × 112 en duo. La fenêtre est redimensionnable.
 
@@ -40,7 +40,7 @@ La course utilise toute la surface de 320 × 224 pixels en solo et deux vues de 
 
 Le décodeur extract.rs traite l’ADF Amiga Angels fourni localement, dont le SHA-256 est 6a7c7cac2d122795c3e254348e4519f0838ed7e535ba10c60406c1adffe1c02d. Il produit data/graphics.bin, 803584 octets, SHA-256 a7589d461f9beda0ab6cbaf5073a1a9e97867c0486994675c7a5f76f8aa85cdd. Le paquet ne contient ni la disquette ni un exécutable Amiga. Le programme Rust lit les dessins et les données, sans exécuter de routines du jeu original.
 
-Les voitures et leurs masques, les feux, les numéros, les instruments, les panoramas, les motifs de chaussée, les tables de perspective, les palettes des parcours et les événements de décor proviennent de la disquette. Les palettes complémentaires des objets et les repères des sprites suivent la documentation technique de l’atelier. Les images RGB facultatives ui0 à ui3 viennent des captures du projet Arcade de décembre 2026, dans l’ordre accueil, crédits, lecteur et options. Le curseur, les réglages et la sélection de piste sont pilotés par le code Rust. Game Information décrit les commandes de cette version.
+Les voitures et leurs masques, les feux, les numéros, les instruments, les panoramas, les motifs de chaussée, les tables de perspective, les palettes des parcours et les événements de décor proviennent de la disquette. Les palettes complémentaires des objets et les repères des sprites suivent la documentation technique de l’atelier. Les images RGB incluses ui0 à ui3 viennent des captures du projet Arcade de décembre 2026, dans l’ordre accueil, crédits, lecteur et options. Le curseur, les réglages et la sélection de piste sont pilotés par le code Rust. Game Information décrit les commandes de cette version.
 
 ## Portée de cette version
 
@@ -50,7 +50,7 @@ Les 27 tests Rust comprennent la simulation des 33 parcours, le rendu des deux f
 
 ## Construction
 
-Après la préparation des ressources avec [build.ps1](../build.ps1), lancer cargo test --release --locked puis cargo build --release --locked. Le moteur se trouve dans src/race.rs et src/projection.rs, le rendu dans src/video.rs, les menus dans src/lib.rs et la fenêtre dans src/main.rs. La variable FRAMES peut pointer vers un dossier existant pour enregistrer les images PPM du test preview.
+Les ressources sont incluses. Pour tester et compiler sans [build.ps1](../build.ps1), lancer cargo test --release --locked puis cargo build --release --locked. Le moteur se trouve dans src/race.rs et src/projection.rs, le rendu dans src/video.rs, les menus dans src/lib.rs et la fenêtre dans src/main.rs. La variable FRAMES peut pointer vers un dossier existant pour enregistrer les images PPM du test preview.
 
 Pour régénérer les données à partir de la même édition, vérifier d’abord l’empreinte de l’ADF. Depuis le répertoire du projet, compiler avec rustc --edition 2021 extract.rs -o extract.exe puis lancer ./extract.exe suivi du chemin de l’ADF décompressé. Le décodeur est spécifique à cette édition. Recompiler ensuite le programme pour intégrer la banque.
 

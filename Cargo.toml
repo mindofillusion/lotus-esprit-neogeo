@@ -11,4 +11,5 @@ font8x8="0.3"
 
 video68={path="vendor/video68"}
 [features]
+default = ["arcade-ui"]
 arcade-ui = []

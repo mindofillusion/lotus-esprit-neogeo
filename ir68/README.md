@@ -6,7 +6,7 @@ La version 0.6.1 ajoute car_stage_offset, qui calcule la position du mot de tail
 
 ## Reproduire
 
-Après la préparation des ressources, installer Python, llvmlite 0.50.0 et Rust nightly avec rust-src. Depuis la racine du jeu, exécuter dans PowerShell avec Git disponible.
+Installer Python, llvmlite 0.50.0 et Rust nightly avec rust-src. Depuis la racine du jeu, exécuter dans PowerShell avec Git disponible.
 
 ~~~powershell
 git clone https://github.com/mindofillusion/ir68.git ../ir68
