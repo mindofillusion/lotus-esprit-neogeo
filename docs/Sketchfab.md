@@ -20,7 +20,7 @@ Les fichiers classic9p0.png à classic9p8.png et classic3p0.png à classic3p8.pn
 
 ## Reproduction
 
-Les rendus bruts sont fournis dans art/sketchfab. Pour les refaire, lancer `py art/serve.py`, ouvrir l’adresse locale affichée et garder la page visible jusqu’au message finished dans le terminal. Arrêter ensuite le serveur avec Ctrl+C. Cette étape utilise le réseau et WebGL. Le rendu peut varier légèrement selon le GPU.
+Les rendus bruts sont fournis dans art/sketchfab. Pour les refaire, lancer `python3 art/serve.py`, ouvrir l’adresse locale affichée et garder la page visible jusqu’au message finished dans le terminal. Arrêter ensuite le serveur avec Ctrl+C. Cette étape utilise le réseau et WebGL. Le rendu peut varier légèrement selon le GPU.
 
 ## Conversion en pixel art
 
@@ -28,8 +28,8 @@ Les rendus bruts sont fournis dans art/sketchfab. Pour les refaire, lancer `py a
 
 La banque data/rear.idx contient 5 103 sprites. Aux 3 094 sprites de référence s’ajoutent 2 009 tailles intermédiaires pour le trafic, de 6 à 54 pixels de haut par pas de 1 pixel, entre −40° et +40° par pas de 2°. Le fichier data/axles.rs donne les centres projetés des essieux en centièmes de pixel pour chaque angle de la caméra à 12°. Les deux fichiers sont produits par tools/rear.cjs. La table initiale donne les offsets sur 32 bits petit-boutistes, dans l’ordre élévation, angle, profondeur pour le premier groupe, puis angle et hauteur pour le second. Chaque image commence par six octets pour la largeur, la hauteur, puis les coordonnées des deux contacts arrière. Chaque pixel utilise ensuite un octet avec un indice de 0 à 15. Le zéro est transparent. Rust convertit les couleurs RVB sur 12 bits. Les indices 8 et 9 changent au freinage, les indices 10 à 15 dépendent de la livrée.
 
-La vue Poursuite partage la banque à 12° avec le trafic. Windows utilise neuf braquages du pilote et des orientations supplémentaires pour la projection des adversaires. La ROM convertit les poses nécessaires en tuiles 4 bits sur 34 niveaux de taille et 21 orientations pour les vues à 3° et 12°. La vue Arcade conserve sa banque distincte. Les rendus source couvrent une plage plus large que les poses sélectionnées en course.
+La vue Poursuite partage la banque à 12° avec le trafic. La ROM convertit les poses nécessaires en tuiles 4 bits sur 34 niveaux de taille et 21 orientations pour les vues à 3° et 12°. La vue Arcade conserve sa banque distincte. Les rendus source couvrent une plage plus large que les poses sélectionnées en course.
 
-## Galerie de contrôle
+## Contrôles
 
-Définir FRAMES sur un dossier existant, lancer `cargo test --release --locked driving_views` puis `node tools/views.cjs chemin_du_dossier`. Le script utilise pngjs. Les références du prototype visuel 0.8.0 figurent dans docs/080-*.png. La galerie montre les palettes, les neuf braquages et les vues des deux formats de jeu.
+La commande `cargo test --release --locked --offline` vérifie les dimensions des poses, les contacts des pneus, les palettes et les angles des phares. La [galerie Neo Geo](../README.md#voitures-et-caméras) montre les cinq caméras sous Geolith.

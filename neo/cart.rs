@@ -2,6 +2,7 @@
 // MC68000. The IR68 startup enters ir68_frame after a vertical interrupt.
 use core::ptr::{read_volatile as read, write_volatile as write};
 include!("tiles.rs");
+mod body;
 static COLORS: &[u8; 8192] = include_bytes!("pal.bin");
 static TRACKS: &[u8; 8448] = include_bytes!("track.bin");
 static PROFILE: &[u8; 135168] = include_bytes!("profile.bin");
@@ -315,6 +316,7 @@ struct State {
     rank: u16,
     pause: u16,
     cars: [Driver; 20],
+    moving: u16,
 }
 #[no_mangle]
 static mut LOTUS: State = State {
@@ -327,6 +329,7 @@ static mut LOTUS: State = State {
     rank: 0,
     pause: 0,
     cars: [EMPTY; 20],
+    moving: 0,
 };
 #[inline(always)]
 unsafe fn car(i: u16) -> *mut Driver {
@@ -397,6 +400,7 @@ unsafe fn start() {
     for i in 0..20u16 {
         let p = &mut *car(i);
         *p = EMPTY;
+        *core::ptr::addr_of_mut!(ORDER).cast::<u16>().add(i as usize) = 19 - i;
         p.x = side;
         side = -side;
         p.z = (i >> 1) * 62 + (i & 1);
@@ -421,9 +425,21 @@ static mut PATHS: [ir68_race::Rival; 20] = [ir68_race::Rival {
     cooldown: 0,
 }; 20];
 const END: u16 = 16384;
-unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
+// Same centrifugal term as 0.8.10, tabulated for the 68000.
+static FORCE: [i8; 112] = {
+    let mut t = [0; 112];
+    let mut k = 0;
+    while k < 112 {
+        let v = (k & 15) as i16;
+        t[k] = (((k / 16) as i16 - 3) * v * v * 5 / 1024) as i8;
+        k += 1;
+    }
+    t
+};
+#[inline(never)]
+unsafe extern "C" fn drive<const AI: bool>(i: u16, key: u16, edge: u16) {
     let p = &mut *car(i);
-    let ai = i >= LOTUS.players;
+    let ai = AI;
     if !ai && edge & 64 != 0 {
         p.view += 1;
         if p.view == 5 {
@@ -489,7 +505,7 @@ unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
         p.flash -= 1;
     }
     if p.speed > 0 {
-        let force = (bend * (p.speed >> 4) * (p.speed >> 4) * 5) / 1024;
+        let force = *FORCE.get_unchecked((((bend + 3) << 4) + (p.speed >> 4)) as usize) as i16;
         p.x = (p.x + turn * 4 - force).clamp(-130, 130);
         p.z += ((p.speed as u16 + 8) >> 4).max(1);
         if p.z >= END {
@@ -498,37 +514,173 @@ unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
         }
     }
 }
-unsafe fn contacts(i: u16) -> u16 {
-    let p = &mut *car(i);
-    let mut rank = 1;
-    let mut index = 0u16;
-    while index < 20 {
-        let j = index;
-        index += 1;
-        if j == i {
+// Precompute every combination of nose angles and longitudinal offsets.
+// The hot path only needs a byte read, including for opposite steering.
+static WIDTHS: [u8; 9 * 9 * 96] = {
+    let mut table = [0u8; 9 * 9 * 96];
+    let mut i = 0;
+    while i < 9 * 9 * 96 {
+        table[i] = body::clearance(
+            (i % 96) as i16 - 48,
+            (i / 864) as i16 - 4,
+            ((i / 96) % 9) as i16 - 4,
+            72,
+        ) as u8;
+        i += 1;
+    }
+    table
+};
+#[inline(always)]
+unsafe fn space(gap: i16, right: i16, left: i16) -> i16 {
+    let index = 3888 + right * 864 + left * 96 + gap;
+    *WIDTHS.get_unchecked(index as usize) as i16
+}
+// Clamp the following car between its neighbours, in track order.
+// When both sides close, fall back behind the blocking bumper and
+// recheck the new interval. Never turn off contact during hit recovery.
+#[inline(never)]
+unsafe extern "C" fn fit(id: u16, cursor: u16, count: u16) {
+    let order = core::ptr::addr_of!(ORDER).cast::<u16>();
+    let p = &mut *car(id);
+    let x = p.x;
+    let human = id < LOTUS.players;
+    let a = if human { p.steer } else { p.steer / 2 };
+    let mut lo = -130i16;
+    let mut hi = 130i16;
+    let mut j = cursor;
+    let mut left = count;
+    loop {
+        left -= 1;
+        if j == 0 {
+            j = 20;
+        }
+        j -= 1;
+        let other = *order.add(j as usize);
+        let q = &*car(other);
+        let gap = ((q.z - p.z + 4096) & 8191) as i16 - 4096;
+        if gap >= body::LENGTH {
+            break;
+        }
+        if q.place != 0 || gap <= -body::LENGTH {
+            if left == 0 {
+                break;
+            }
             continue;
         }
-        let q = &mut *car(j);
-        rank += (p.z - q.z) >> 15;
-        let dz = ((p.z - q.z + 4096) & 8191) as i16 - 4096;
-        if LOTUS.time >= 150
-            && dz.abs() < 22
-            && (p.x - q.x).abs() < 32
-            && p.flash == 0
-            && q.flash == 0
-            && p.place == 0
-            && q.place == 0
-        {
-            p.flash = 24;
-            q.flash = 24;
-            let bounce = if p.x < q.x { -19 } else { 19 };
-            p.x = (p.x + bounce).clamp(-130, 130);
-            q.x = (q.x - bounce).clamp(-130, 130);
-            p.speed -= p.speed >> 2;
-            q.speed -= q.speed >> 2;
+        let dx = x - q.x;
+        if dx.abs() >= 100 {
+            if left == 0 {
+                break;
+            }
+            continue;
+        }
+        let b = if other < LOTUS.players {
+            q.steer
+        } else {
+            q.steer / 2
+        };
+        if dx < 0 {
+            hi = hi.min(q.x - space(-gap, b, a));
+        } else {
+            lo = lo.max(q.x + space(gap, a, b));
+        }
+        if lo > hi || lo > x + 14 || hi < x - 14 {
+            let z = p.z.saturating_sub((body::LENGTH - gap) as u16);
+            p.speed = p.speed.min(q.speed);
+            if human && p.flash == 0 {
+                p.flash = 24;
+                p.speed -= p.speed >> 3;
+            }
+            if z == p.z {
+                break;
+            }
+            p.z = z;
+            if left + 1 == count {
+                return;
+            }
+            lo = -130;
+            hi = 130;
+            left = count;
+            j = cursor;
+        }
+        if left == 0 {
+            break;
         }
     }
-    rank
+    p.x = x.max(lo).min(hi);
+    if p.x != x && human && p.flash == 0 {
+        p.flash = 24;
+        p.speed -= p.speed >> 4;
+    }
+}
+// Reuse the order of the previous tick. The last car of a lap can be
+// immediately behind the first, so cut the circular list in an empty gap.
+static mut ORDER: [u16; 20] = [0; 20];
+#[inline(never)]
+unsafe extern "C" fn resolve() {
+    let order = core::ptr::addr_of_mut!(ORDER).cast::<u16>();
+    let mut first = 0usize;
+    let mut i = 1usize;
+    while i < 20 {
+        let id = *order.add(i);
+        let z = (*car(id)).z & 8191;
+        let mut j = i;
+        while j > 0 {
+            let prev = *order.add(j - 1);
+            if (*car(prev)).z & 8191 >= z {
+                break;
+            }
+            *order.add(j) = prev;
+            j -= 1;
+        }
+        *order.add(j) = id;
+        i += 1;
+    }
+    if ((*car(*order.add(19))).z - (*car(*order)).z) & 8191 < 128 {
+        while first < 19 {
+            let a = (*car(*order.add(first))).z & 8191;
+            let b = (*car(*order.add(first + 1))).z & 8191;
+            first += 1;
+            if a - b >= 128 {
+                break;
+            }
+            if first == 19 {
+                first = 0;
+                break;
+            }
+        }
+    }
+    let mut cursor = first;
+    let mut count = 0usize;
+    while count < 20 {
+        let id = *order.add(cursor);
+        if count > 0 && (*car(id)).place == 0 {
+            let prev = if cursor == 0 { 19 } else { cursor - 1 };
+            let near = (*car(*order.add(prev))).z;
+            if ((near - (*car(id)).z + 4096) & 8191) < 4096 + body::LENGTH as u16 {
+                fit(id, cursor as u16, count as u16);
+                // After a rear contact, a neighbour can pass the slowed
+                // car. Keep resolved entries in depth order for the next one.
+                let z = (*car(id)).z;
+                let mut pos = cursor;
+                while pos != first {
+                    let k = if pos == 0 { 19 } else { pos - 1 };
+                    let q = *order.add(k);
+                    if ((z - (*car(q)).z + 4096) & 8191) <= 4096 {
+                        break;
+                    }
+                    *order.add(pos) = q;
+                    pos = k;
+                }
+                *order.add(pos) = id;
+            }
+        }
+        cursor += 1;
+        if cursor == 20 {
+            cursor = 0;
+        }
+        count += 1;
+    }
 }
 // Match the road atlas, with 16-bit intermediates even in the outer lanes.
 #[inline(always)]
@@ -639,7 +791,25 @@ unsafe extern "C" fn lamps(steer: u16, view: u16, split: u16, height: u16) {
         if split { 2 } else { 6 },
     );
 }
-unsafe fn render(id: u16, pos: u16) {
+// Update the numeric position display every eight ticks.
+static mut PLACES: [u16; 2] = [0; 2];
+#[inline(never)]
+unsafe extern "C" fn position(id: u16) -> u16 {
+    let slot = core::ptr::addr_of_mut!(PLACES)
+        .cast::<u16>()
+        .add(id as usize);
+    if LOTUS.time < 2 || ((LOTUS.time + id) & 7) == 0 {
+        let z = (*car(id)).z;
+        let mut rank = 1;
+        for i in 0..20 {
+            rank += (z - (*car(i)).z) >> 15;
+        }
+        *slot = rank;
+    }
+    *slot
+}
+unsafe fn render(id: u16) {
+    let pos = position(id);
     let view_start = FIRST;
     let p = *car(id);
     let split = LOTUS.players == 2;
@@ -741,34 +911,41 @@ unsafe fn render(id: u16, pos: u16) {
     } else {
         VISIBLE
     };
-    let mut index = 0u16;
-    while index < 20 {
-        let j = index;
-        index += 1;
-        if id == j {
+    // ORDER is already sorted by the solver. Walk it from the closest
+    // rear quarter visible in this view towards the horizon.
+    let sorted = core::ptr::addr_of!(ORDER).cast::<u16>();
+    let mut at = 0usize;
+    while at < 19 && *sorted.add(at) != id {
+        at += 1;
+    }
+    let mut left = 19;
+    while left > 0 {
+        let next = if at == 19 { 0 } else { at + 1 };
+        if (p.z - (*car(*sorted.add(next))).z) & 8191 > 7 {
+            break;
+        }
+        at = next;
+        left -= 1;
+    }
+    let mut left = 20;
+    while left > 0 && used < capacity {
+        left -= 1;
+        let j = *sorted.add(at);
+        at = if at == 0 { 19 } else { at - 1 };
+        if j == id {
             continue;
         }
         let q = &*car(j);
-        let dz = ((q.z - p.z + 4096) & 8191) as i16 - 4096;
-        if dz < -7 || dz > 720 || (dz < 22 && (p.x - q.x).abs() < 34) {
+        let dz = ((q.z - p.z + 7) & 8191) as i16 - 7;
+        if dz > 720 {
+            break;
+        }
+        if q.place != 0 {
             continue;
         }
-        let mut l = used;
-        if l == capacity {
-            l -= 1;
-            if dz >= read(gap.add(l)) {
-                continue;
-            }
-        } else {
-            used += 1;
-        }
-        while l > 0 && read(gap.add(l - 1)) > dz {
-            write(gap.add(l), read(gap.add(l - 1)));
-            write(order.add(l), read(order.add(l - 1)));
-            l -= 1;
-        }
-        write(gap.add(l), dz);
-        write(order.add(l), j);
+        write(gap.add(used), dz);
+        write(order.add(used), j);
+        used += 1;
     }
     let mut l = used;
     let limit = view_start + 94
@@ -994,7 +1171,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.10");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.12");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
@@ -1063,13 +1240,20 @@ pub unsafe extern "C" fn ir68_frame() {
             }
             changed = true;
             LOTUS.time = LOTUS.time.saturating_add(1);
-            drive(0, keys, button);
-            drive(1, other, button2);
+            write(core::ptr::addr_of_mut!(LOTUS.moving), 1);
+            drive::<false>(0, keys, button);
+            if LOTUS.players == 2 {
+                drive::<false>(1, other, button2);
+            }
             button = 0;
             button2 = 0;
-            for j in 2..20 {
-                drive(j, 0, 0);
+            for j in LOTUS.players..20 {
+                drive::<true>(j, 0, 0);
             }
+            if LOTUS.time >= 150 {
+                resolve();
+            }
+            write(core::ptr::addr_of_mut!(LOTUS.moving), 0);
         }
         if button & 64 != 0 {
             let c = &mut *car(0);
@@ -1088,19 +1272,18 @@ pub unsafe extern "C" fn ir68_frame() {
         if !changed {
             return;
         }
-        let place = contacts(0);
+
         if LOTUS.players == 2 {
-            let second = contacts(1);
-            render(0, place);
+            render(0);
             while FIRST < 95 {
                 *core::ptr::addr_of_mut!(YLIST)
                     .cast::<u16>()
                     .add((FIRST - 1) as usize) = 0;
                 FIRST += 1;
             }
-            render(1, second);
+            render(1);
         } else {
-            render(0, place);
+            render(0);
         }
     }
     let end = if LOTUS.page == 1 && LOTUS.players == 1 {

@@ -9,6 +9,7 @@ d.set_region25(0)
 assert d.boot((C.c_uint8*len(cart)).from_buffer(cart),len(cart),bios,len(bios),1)==1
 d.board(0)
 record=None
+fleet=open('target/neo/'+os.environ['FLEET']+'.bin','wb') if 'FLEET' in os.environ else None
 n=0
 peak=0
 ram_base=int(Path('target/neo/state.txt').read_text())
@@ -35,7 +36,11 @@ def tick(j=0,k=0):
   for x in span:
    now+=x;peak=max(peak,now)
  assert d.errors25()==0,(n,state,me)
- if record is not None:record.write(C.string_at(pic,320*224*4))
+ if record is not None:
+  record.write(C.string_at(pic,320*224*4))
+ # The MC68000 can be partway through a tick when the video interrupt arrives.
+ if fleet and state[0]==1 and state[3]>=150 and not C.string_at(d.workram()+ram_base+336,2)[1]:
+  fleet.write(C.string_at(d.workram()+ram_base+16,20*16))
 def snap(name):
  b=C.string_at(pic,320*224*4)
  def chunk(n,v):return struct.pack('>I',len(v))+n+v+struct.pack('>I',zlib.crc32(n+v))
@@ -88,6 +93,35 @@ def check_lamps():
    assert tiles==actual,(n,step,tiles,actual)
    seen[player].add(step-9)
  return seen,inspect
+
+if 'contacts' in sys.argv:
+ # Isolate side contact during the countdown. No writes after the start.
+ press(32)
+ for _ in range(9): press(4)
+ press(16)
+ for _ in range(4): press(0x4040)
+ assert state[1:3] == (24, 2) and state[3] < 130 and me[4] == peer[4] == 4
+ # Driver 4 (green) and 8 (mauve) both aim at the original 55 lane.
+ # Start them on opposite sides, with the player slightly behind to the left.
+ grid = bytearray()
+ for i in range(20):
+     z, x, speed = {
+         0: (2168, -36, 168),
+         4: (2226, -5, 168),
+         8: (2221, 113, 156),
+     }.get(i, (3300 + i*90, (i%3-1)*60, 160))
+     grid.extend(struct.pack('>Hhhh4H', z,x,speed,0,4 if i<2 else 0,0,0,0))
+ C.memmove(d.workram()+ram_base+16, bytes(grid), len(grid))
+ while state[3]<147: tick()
+ assert me[:3]==(2168,-36,168)
+ with open('target/neo/contact.bgra','wb') as record,open('target/neo/contact.txt','w') as log:
+     for frame in range(90):
+         tick(0x1010 if frame%2==0 else 0)
+         cars=list(struct.iter_unpack('>Hhhh4H',C.string_at(d.workram()+ram_base+16,320)))
+         print(frame,state[3],*me[:2],*cars[4][:4],*cars[8][:4],file=log)
+         if frame in (0,10,20,25,30,40,50,60): snap('contact-'+str(frame))
+     record=None
+ sys.exit(0)
 
 if 'arcade' in sys.argv or 'night' in sys.argv:
  # Record both releases with the same inputs, starting on the same grid.

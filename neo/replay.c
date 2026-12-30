@@ -1,0 +1,157 @@
+/* Test-only linear bus for the workshop's Musashi, never linked into the ROM.
+ * Execute one Rust frame at a time with the same vblank and inputs. A frame
+ * that runs long must not alter the comparison's simulated timeline. */
+#include "m68k.h"
+#include <assert.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    unsigned char mem[0x410000];
+    unsigned short vram[65536], ptr, step;
+    void *context;
+    unsigned frame, state, peak, late, frames;
+    unsigned long long cycles;
+} Machine;
+
+static Machine reference, candidate, *bus;
+static jmp_buf done;
+
+unsigned m68k_read_memory_8(unsigned a) {
+    assert(a < sizeof bus->mem);
+    return bus->mem[a];
+}
+unsigned m68k_read_memory_16(unsigned a) {
+    assert(!(a & 1));
+    return (m68k_read_memory_8(a)<<8) | m68k_read_memory_8(a+1);
+}
+unsigned m68k_read_memory_32(unsigned a) {
+    return (m68k_read_memory_16(a)<<16) | m68k_read_memory_16(a+2);
+}
+void m68k_write_memory_8(unsigned a, unsigned v) {
+    assert(a < sizeof bus->mem);
+    bus->mem[a]=v;
+}
+void m68k_write_memory_16(unsigned a, unsigned v) {
+    assert(!(a & 1));
+    switch (a) {
+    case 0x3c0000: bus->ptr=v; break;
+    case 0x3c0004: bus->step=v; break;
+    case 0x3c0002: bus->vram[bus->ptr]=v; bus->ptr+=bus->step; break;
+    default: m68k_write_memory_8(a,v>>8); m68k_write_memory_8(a+1,v);
+    }
+}
+void m68k_write_memory_32(unsigned a, unsigned v) {
+    m68k_write_memory_16(a,v>>16);
+    m68k_write_memory_16(a+2,v);
+}
+int geo_m68k_int_ack(int level) { (void)level; return -1; }
+
+static void hook(unsigned pc) {
+    if (pc==0x700) longjmp(done,1);
+    assert(pc<0x100000);
+}
+static unsigned run(unsigned pc) {
+    m68k_set_reg(M68K_REG_PC,pc);
+    m68k_set_reg(M68K_REG_SP,0x10f2fc);
+    m68k_write_memory_32(0x10f2fc,0x700);
+    if (!setjmp(done)) {
+        m68k_execute(10000000);
+        abort();
+    }
+    return m68k_cycles_run();
+}
+static void load(Machine *m, char **args) {
+    bus=m;
+    FILE *f=fopen(args[0],"rb");
+    assert(f);
+    size_t size=fread(m->mem,1,1048576,f);
+    fclose(f);
+    unsigned start=atoi(args[4]), bytes=atoi(args[5]);
+    assert(start+bytes<=size && bytes<=0xc000);
+    memcpy(m->mem+0x101000,m->mem+start,bytes);
+    m->step=1;
+    m->frame=atoi(args[2]);
+    m->state=atoi(args[3]);
+    m68k_init();
+    m68k_set_cpu_type(M68K_CPU_TYPE_68000);
+    m68k_pulse_reset();
+    m68k_execute(1);
+    m68k_set_reg(M68K_REG_SR,0x2700);
+    m68k_set_instr_hook_callback(hook);
+    run(atoi(args[1]));
+    m->context=malloc(m68k_context_size());
+    assert(m->context);
+    m68k_get_context(m->context);
+}
+static void advance(Machine *m, unsigned keys) {
+    bus=m;
+    m68k_set_context(m->context);
+    m68k_write_memory_8(0x300000,~keys);
+    m68k_write_memory_8(0x340000,~(keys>>8));
+    m68k_write_memory_16(0x100200,m68k_read_memory_16(0x100200)+1);
+    unsigned t=m68k_read_memory_16(m->state+6);
+    unsigned elapsed=run(m->frame);
+    if (t>=150 && m68k_read_memory_16(m->state+6)!=t) {
+        m->cycles+=elapsed;
+        ++m->frames;
+        if (elapsed>m->peak) m->peak=elapsed;
+        if (elapsed>=202752) ++m->late;
+    }
+    m68k_get_context(m->context);
+}
+static int game, refresh;
+static void tick(unsigned keys) {
+    advance(&reference,keys);
+    advance(&candidate,keys);
+    if (!game) return; /* The version on the title screen differs. */
+    ++refresh;
+    int state=memcmp(reference.mem+reference.state,candidate.mem+candidate.state,338);
+    int video=memcmp(reference.vram,candidate.vram,sizeof reference.vram);
+    int palette=memcmp(reference.mem+0x400000,candidate.mem+0x400000,8192);
+    if (state || video || palette) {
+        fprintf(stderr,"Mismatch at %d, state=%d VRAM=%d palette=%d\n",refresh,state,video,palette);
+        exit(1);
+    }
+}
+static void press(unsigned k) { tick(k); tick(0); }
+static int bot(int i,int center) {
+    short x=m68k_read_memory_16(bus->state+18+16*i);
+    return 16|(x>center+7?4:x<center-7?8:0);
+}
+int main(int argc,char **argv) {
+    assert(argc==15);
+    load(&reference,argv+1);
+    load(&candidate,argv+7);
+    int duo=atoi(argv[13]), course=atoi(argv[14]);
+    if (duo) press(32);
+    for (int i=0;i<course;i++) press(8);
+    game=1;
+    press(16);
+    assert(m68k_read_memory_16(bus->state)==1);
+    assert(m68k_read_memory_16(bus->state+2)==course);
+    assert(m68k_read_memory_16(bus->state+4)==1+duo);
+    for (int i=0;i<4;i++) press(duo?0x4040:64);
+    for (int i=0;i<150;i++) tick(duo?0x1010:16);
+    for (int k=0;k<4500;k++) {
+        int a=bot(0,duo?-44:-5), b=duo?bot(1,44):0;
+        if (k%340==300) a|=64;
+        if (duo && k%302==290) b|=64;
+        if (k>=220 && k<241) a=32;
+        if (k>=370 && k<390) a=24;
+        if (k>=390 && k<410) a=20;
+        tick(a|(b<<8));
+        if (m68k_read_memory_16(bus->state+30) && (!duo || m68k_read_memory_16(bus->state+46))) {
+            tick(0);
+            tick(0);
+            assert(reference.frames==candidate.frames && candidate.frames>0);
+            printf("%d,%d,%d,%u,%llu,%llu,%u,%u,%u,%u\n",course+1,duo+1,refresh,
+                   candidate.frames,reference.cycles,candidate.cycles,
+                   reference.peak,candidate.peak,reference.late,candidate.late);
+            return 0;
+        }
+    }
+    return 2;
+}

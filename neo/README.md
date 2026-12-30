@@ -1,8 +1,117 @@
-# Cartouche Lotus 0.8.10
+# Cartouche Lotus 0.8.12
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
 
-## Caméra 5 en écran partagé
+## Débit vidéo · 0.8.12
+
+![Débit moyen par circuit sous Geolith](../docs/neo/debit-0812.svg)
+
+| Geolith MVS | 0.8.11 | 0.8.12 | Changements de page / rafraîchissements en 0.8.12 |
+| --- | ---: | ---: | ---: |
+| 33 circuits en solo | [48,946](../docs/neo/solo-0811.log) | [49,998](../docs/neo/solo-0812.log) | 54 101 / 64 043 |
+| 33 circuits en duo | [47,707](../docs/neo/duo-0811.log) | [49,999](../docs/neo/duo-0812.log) | 59 492 / 70 423 |
+| Nuit en duo, trafic dense | [46,888](../docs/neo/night-0811.log) | [49,979](../docs/neo/night-0812.log) | 760 / 900 |
+
+Le [banc Geolith](test.py) mesure les images présentées en course. Il multiplie la proportion de changements de page par la fréquence vidéo émulée de 12 000 000 / 202 752 Hz. Les moyennes pondèrent chaque circuit par sa durée. Les deux pilotes ont terminé les 33 courses en duo. Sur les 66 courses, le minimum dans chaque série de blocs complets de 60 rafraîchissements est de 50 changements de page. La courbe peut légèrement dépasser 50 sur une fenêtre finie. Le pic reste à 51 colonnes par ligne en solo et 73 en duo. Une vérification sur console physique reste à faire.
+
+Le [contrôle des positions](contacts.py) a examiné 9 282 instantanés stables en solo et 10 271 en duo. Sur les 111 767 paires dont les longueurs se recoupent, il n’a relevé aucune intersection résiduelle. Ce contrôle par échantillonnage exclut les mises à jour en cours. L’image 20 de la convergence de la verte et de la mauve est identique à la [capture 0.8.11](../docs/neo/pair-0811.png). Le passage de nuit montre les neuf orientations des phares pour chaque pilote.
+
+### Ce que fait IR68
+
+La [passe locale](codegen/race68.py) intervient après le profil 2D et avant l’édition des liens. Le code de référence des contacts et du dessin reste dans [cart.rs](cart.rs). Deux routines spécialisées en assembleur MC68000 sont intégrées à la cartouche.
+
+- [contacts68](codegen/contacts68.s) regroupe le tri, la recherche d’un espace libre entre deux voitures et la résolution des contacts. Les curseurs, les bornes latérales et les adresses restent en registres. Les vingt voitures utilisent toujours les trapèzes de [body.rs](../src/body.rs) à chaque pas, avec les mêmes corrections et pénalités.
+- [columns68](codegen/columns68.s) parcourt les colonnes des concurrents par adressage post-incrémenté et utilise la boucle DBRA du 68000. La pose, les limites de colonnes, les hauteurs de une à trois tuiles, les palettes et les écritures vidéo sont conservées.
+
+Aucune modification de l’atelier IR68 installé n’est nécessaire. La passe exige que l’objet Rust corresponde à la sortie du compilateur avant spécialisation. Elle vérifie les empreintes des fonctions concernées et, pour les contacts, celle de la table des largeurs. Une empreinte différente conserve la fonction générique. Le journal de construction indique les routines sélectionnées. Après une évolution du compilateur, refaire la comparaison ci-dessous avant de renouveler ces empreintes. La commande `IR68_GENERIC=1 bash neo/build.sh` désactive les deux optimisations. Sur l’atelier testé, cette construction donne la ROM 0.8.11 aux deux chiffres de version près.
+
+### Comparaison à commandes identiques
+
+Sur Geolith, les commandes dépendent de la position réelle au moment du rafraîchissement. Deux ROM de débits différents peuvent donc suivre des trajectoires différentes. Un [second banc](replay.py) exécute les deux programmes 68000 sous Musashi avec les mêmes commandes et la même horloge simulée, même lorsque l’un dépasse son budget. Il compare les ressources avant le départ, puis, dès le lancement de la course, les 338 octets de l’état de jeu, les 65 536 mots de mémoire vidéo et les 8 192 octets de palettes à chaque rafraîchissement. L’écran titre porte un numéro différent.
+
+Les [66 essais détaillés](../docs/neo/replay-0812.csv) couvrent 139 226 rafraîchissements sans différence. Le minutage concerne les 107 630 pas de course calculés après le décompte. Le seuil de 202 752 cycles correspond à un rafraîchissement matériel. Ce banc mesure le coût de la fonction de jeu sur un bus simplifié. La mesure du débit affiché provient de Geolith.
+
+| Cycles par pas | Moyenne 0.8.11 → 0.8.12 | Économie | Pic 0.8.11 → 0.8.12 | Pas au seuil ou au-dessus |
+| --- | ---: | ---: | ---: | ---: |
+| Solo | 147 229 → 123 357 | 16,2 % | 249 096 → 179 696 | 2 516 → 0 |
+| Duo | 172 628 → 146 710 | 15,0 % | 265 646 → 195 508 | 5 453 → 0 |
+
+Pour reproduire les mesures, commencer avec la ROM optimisée. La deuxième partie reconstruit ensuite le témoin générique et la ROM optimisée dans le même atelier. Les commandes Geolith utilisent l’environnement de test décrit plus bas. Le [banc CPU](replay.c) utilise un compilateur C et le répertoire Musashi de l’atelier avec `m68kops.c` généré et `M68K_INSTRUCTION_HOOK` activé. Lancer depuis la racine de la 0.8.12.
+
+~~~bash
+FLEET=solo python3 neo/test.py full
+python3 neo/contacts.py target/neo/solo.bin 1
+FLEET=pair python3 neo/test.py duo full dense
+python3 neo/contacts.py target/neo/pair.bin 2
+python3 neo/test.py night duo dense aim
+python3 neo/test.py contacts
+export IR68_MUSASHI="$IR68_KIT/tmp/core/m68k"
+# Construction de référence équivalente à la 0.8.11 en course
+IR68_GENERIC=1 bash neo/build.sh
+mkdir -p target/reference/target/neo
+cp target/neo/{lotus.o,program.bin,pal.bin,video.bin,columns.bin,track.bin,profile.bin,sky.bin} target/reference/target/neo/
+bash neo/build.sh
+python3 neo/replay.py target/reference . --jobs 8 > replay.csv
+~~~
+
+## Contacts au sol · 0.8.11
+
+La [géométrie commune](../src/body.rs) décrit quatre coins par voiture. L’avant et l’arrière se décalent au braquage. Dans le repère de la route, le pare-chocs arrière se trouve à z et le nez à z + 48. Les largeurs sur Neo Geo sont de 72 à l’arrière et de 60 à l’avant. Les unités longitudinales et latérales ont des échelles différentes. La caméra ne participe pas au calcul.
+
+Les bords du trapèze sont linéaires. Il suffit de comparer les marges latérales aux deux extrémités de l’intervalle commun en profondeur. Les tests Rust comparent ce calcul à un balayage de toutes les sections pour les 81 couples de braquages. Le 68000 consulte une table de 7 776 octets produite à la compilation. L’ordre des voitures le long de la route est conservé d’un pas au suivant et sert aussi à l’affichage du trafic. Le classement du HUD est actualisé tous les huit pas, le rang à l’arrivée est définitif immédiatement.
+
+Le calcul s’applique aux vingt voitures à chaque pas, y compris entre deux adversaires et à la jonction des tours. Si les flancs se touchent, la correction est latérale. Si la place manque, le suiveur est replacé derrière le pare-chocs et sa vitesse est plafonnée par celle de la voiture de tête. Le délai entre pénalités ne suspend plus les contacts. Une correction en peloton peut entraîner un bref recul. Une voiture éloignée peut encore être masquée par une autre dans l’axe de la caméra.
+
+### Essai contrôlé
+
+![Convergence de la verte et de la mauve](../docs/neo/contacts.png)
+
+[Image 0.8.10](../docs/neo/pair-0810.png) · [Image 0.8.11](../docs/neo/pair-0811.png) · [Simulateur de contact à ouvrir localement](../docs/neo/contacts.html)
+
+L’essai `python3 neo/test.py contacts` place les concurrentes 4 et 8 sur le circuit 25, de part et d’autre de la même voie cible. Pour cet essai uniquement, le banc fixe la grille en RAM pendant le compte à rebours. La position et la vitesse initiales, les commandes, la projection et la stratégie de conduite sont identiques dans les deux ROM. Après le départ, seules les manettes sont pilotées. La capture montre la trame 20 de ce cas reproduit, et non une image extraite de la course libre. Les abscisses relevées à cet instant passent de 55 et 57 à 55 et 127. La mauve reste à droite de la verte.
+
+### Faut-il ajouter une réaction d’évitement ?
+
+[Résultats de l’essai sur ordinateur](../docs/neo/contacts-ab.log) · [Banc de comparaison](compare_contacts.py)
+
+Le banc Rust sur ordinateur reprend les fonctions de conduite et de contact de la cartouche. Il compare le même contrôleur de maintien de voie et deux freinages par pilote sur les 33 circuits en solo et en duo. Une variante expérimentale demandait à un rival bloqué de viser une autre voie. Les commandes humaines simulées suivent la position réelle, elles peuvent donc diverger entre les deux courses.
+
+| Mesure sur les 66 courses | Trapèzes seuls | Avec changement de cible |
+| --- | ---: | ---: |
+| Courses terminées | 66 | 66 |
+| Intersections après correction | 0 | 0 |
+| Part des pas des adversaires au contact du pare-chocs précédent | 21,9 % | 8,4 % |
+| Pas avec recul en profondeur, tous pilotes confondus | 1 088 | 1 769 |
+| Arrêts continus d’un adversaire d’au moins une seconde | 0 | 0 |
+
+La 0.8.11 garde la stratégie de la 0.8.10. La variante raccourcit les files mais augmente les reculs et ne corrige aucune intersection supplémentaire. Elle existe uniquement dans le banc de comparaison.
+
+Pour reproduire cet essai sur Linux après la construction de la ROM, utiliser le compilateur hôte de l’atelier dans le même environnement que pour `build.sh`.
+
+~~~bash
+python3 neo/compare_contacts.py
+rustc --edition=2021 --crate-name ir68_race --crate-type=rlib "$IR68_KIT/port/ir68_race/lib.rs" -O -o target/neo/host/libir68_race.rlib
+rustc --edition=2021 --extern ir68_race=target/neo/host/libir68_race.rlib -C overflow-checks=off -O target/neo/ab.rs -o target/neo/ab
+target/neo/ab
+~~~
+
+### Validation de la 0.8.11 sous Geolith MVS
+
+| Parcours complet | Retours verticaux | Changements de page | Images/s | Pic de colonnes par ligne |
+| --- | ---: | ---: | ---: | ---: |
+| [33 circuits en solo](../docs/neo/solo-0811.log) | 63 915 | 52 857 | 48,95 | 51 |
+| [33 circuits en duo](../docs/neo/duo-0811.log) | 70 663 | 56 958 | 47,71 | 73 |
+
+Le [contrôle des positions](contacts.py) a examiné 9 281 relevés en solo et 11 006 en duo, soit 120 637 paires dont les longueurs se recoupent, sans intersection résiduelle. Les instantanés pris au cours de l’intégration physique sont exclus. Cette mesure est un échantillonnage. La [séquence de nuit en duo](../docs/neo/night-0811.log) affiche 46,89 images/s et les neuf orientations des phares de chaque pilote. Les mesures proviennent de l’émulateur.
+
+~~~bash
+FLEET=solo python3 neo/test.py full
+python3 neo/contacts.py target/neo/solo.bin 1
+FLEET=pair python3 neo/test.py duo full dense
+python3 neo/contacts.py target/neo/pair.bin 2
+~~~
+
+## Caméra 5 en écran partagé · 0.8.10
 
 [Comparatif vidéo 0.8.9 et 0.8.10](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-0.8.10-comparatif.mp4) · [Détail du virage](../docs/neo/camera5-comparatif.png) · [ROM testée](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-the-tribute.neo)
 
@@ -18,7 +127,7 @@ python3 neo/camera_compare.py /chemin/vers/lotus-089 /chemin/vers/lotus-0810
 
 Le compteur `outside` doit rester à zéro pour chaque séquence. Le compteur `changed` indique 0 pour les deux séquences solo, 900 pour le duo de jour et 466 pour le duo de nuit.
 
-## Résultats sous Geolith MVS
+## Résultats sous Geolith MVS · 0.8.10
 
 | Parcours automatisé | Retours verticaux mesurés | Changements de page | Images/s | Pic de colonnes par ligne |
 | --- | ---: | ---: | ---: | ---: |
@@ -44,27 +153,22 @@ Le faisceau du pilote occupe huit colonnes. En vue Capot et Cockpit il en occupe
 
 Le témoin provient de la 0.8.9, où les quatre conditions de course nocturne dans cart.rs sont remplacées par faux. Il reçoit la même séquence de commandes. Le test aim décode séparément les adresses de tuiles des voitures Arcade et des faisceaux dans la page affichée. Les neuf poses ont été observées pour chaque joueur. Le [contrôle de jour](compare.py) compare les entrées, la télémétrie et les pixels hors des zones du panorama et des deux voitures sur [900 images par mode](../docs/neo/arcade.log). Il requiert deux dossiers de construction contenant les sorties arcade du même pilote de test.
 
-Les [reliefs](../src/ridges.rs) sont des panoramas périodiques de 960 × 32 pixels. Les crêtes lointaines, les versants, les plateaux, les neiges et les premiers plans sont générés par circuit. Chaque rangée de tuiles utilise quinze couleurs opaques et une entrée transparente. Un test Rust vérifie que les trente couleurs sont distinctes et utilisées après conversion sur cinq bits par canal. Le mode de comparaison Amiga reste accessible sous Windows.
+Les [reliefs](../src/ridges.rs) sont des panoramas périodiques de 960 × 32 pixels. Les crêtes lointaines, les versants, les plateaux, les neiges et les premiers plans sont générés par circuit. Chaque rangée de tuiles utilise quinze couleurs opaques et une entrée transparente. Un test Rust vérifie que les trente couleurs sont distinctes et utilisées après conversion sur cinq bits par canal.
 
 ## Chaîne de compilation
 
 Le moteur de la cartouche est écrit en Rust sans bibliothèque standard. [cart.rs](cart.rs) est le programme exécuté sur le 68000. [assets.rs](assets.rs) tourne sur la machine de construction. Il extrait des couleurs, prépare les tuiles et convertit les tracés depuis les banques de données. Le jeu n’exécute aucun code du programme Amiga. Le démarrage et le vecteur d’interruption sont fournis par l’atelier IR68.
 
-La première étape requiert la chaîne Rust utilisée par le programme de référence. Lancer depuis la racine du dépôt sous PowerShell.
+Depuis la racine du dépôt, [build.sh](build.sh) compile directement [le générateur de ressources](../src/main.rs) avec le compilateur hôte de l’atelier. Celui-ci ne dépend d’aucune bibliothèque externe. Les fichiers de `data/` suffisent à reconstruire les tuiles, les palettes, les tracés et les tables de projection. Le script enchaîne ensuite avec la compilation de la cartouche. Pour contrôler le générateur et les trapèzes séparément, utiliser `cargo test --release --locked --offline`. La commande `cargo run --release --locked --offline` produit uniquement les ressources.
 
-~~~powershell
-$env:NEO_BUILD = Join-Path (Get-Location) 'target/neo'
-cargo test --release --locked export_neo -- --ignored --nocapture
-~~~
-
-La seconde étape se fait sous Linux, depuis la même racine. Il faut une installation de l’atelier IR68 avec ses outils et ses dépendances. Les sources de l’atelier, le BIOS et l’émulateur ne sont pas inclus dans le paquet. Le profil utilisé dispose de rustc 1.85.1, des métadonnées core et compiler_builtins m68k, des modules ir68_2d 0.28, ir68_3d, ir68_portal, ir68_fps, pad68, audio68, ir68_race et ir68_traffic, de la chaîne ir68_codegen avec llvmlite, des binutils m68k, de VASM et du répertoire console. Ajuster IR68_KIT à l’installation locale. Le script attend cette arborescence et son fichier env.sh.
+La construction complète se fait sous Linux. Il faut une installation de l’atelier IR68 avec ses outils et ses dépendances. Les sources de l’atelier, le BIOS et l’émulateur ne sont pas inclus dans le paquet. Le profil utilisé dispose de rustc 1.85.1, des métadonnées core et compiler_builtins m68k, des modules ir68_2d 0.28, ir68_3d, ir68_portal, ir68_fps, pad68, audio68, ir68_race et ir68_traffic, de la chaîne ir68_codegen avec llvmlite, des binutils m68k, de VASM et du répertoire console. Ajuster IR68_KIT à l’installation locale. Le script attend cette arborescence et son fichier env.sh.
 
 ~~~bash
 export IR68_KIT=/chemin/vers/atelier
 bash neo/build.sh
 ~~~
 
-Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.sh) produit le code LLVM, l’assembleur et l’objet ELF. [link.py](link.py) invoque le profil 2D du compilateur IR68, contrôle les instructions, lie l’objet avec elf68, assemble le démarrage et construit le conteneur. Le rapport lotus.ccr.json permet de contrôler les transformations du code. Les anciennes routines isolées du dossier ir68 restent disponibles pour les bancs de mesure.
+Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.sh) produit le code LLVM, l’assembleur et l’objet ELF. [link.py](link.py) invoque le profil 2D du compilateur IR68, contrôle les instructions, lie l’objet avec elf68, assemble le démarrage et construit le conteneur. Le rapport lotus.ccr.json permet de contrôler les transformations du code. Les [anciennes routines isolées](../ir68/README.md) sont conservées pour référence.
 
 ## Organisation
 
@@ -94,14 +198,14 @@ python3 neo/test.py night duo dense aim
 python3 neo/test.py capture
 ~~~
 
-[Le test](test.py) pilote les manettes et lit la RAM sans modifier les positions des voitures. Il vérifie la grille, le choix du circuit, la pause, les cinq caméras, le freinage, le classement final et le passage au circuit suivant. En duo, les deux manettes sont indépendantes. [Journal solo](../docs/neo/solo.log) · [Journal du duel](../docs/neo/duo.log) · [Rapport du compilateur](../docs/neo/lotus.ccr.json).
+[Le test](test.py) pilote les manettes et lit la RAM sans modifier les positions des voitures, sauf la grille spécifique du scénario contacts. Il vérifie la grille, le choix du circuit, la pause, les cinq caméras, le freinage, le classement final et le passage au circuit suivant. En duo, les deux manettes sont indépendantes. [Journal solo](../docs/neo/solo.log) · [Journal du duel](../docs/neo/duo.log) · [Rapport du compilateur](../docs/neo/lotus.ccr.json).
 
-La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle porte sur chaque rafraîchissement du test duo complet avec dense et sur un rafraîchissement sur six en solo. Le test ne valide ni une console réelle ni un firmware NeoSD. La commande optionnelle `capture` produit une démonstration distincte du comparatif de la publication. Elle affiche les vues du circuit 01 puis le duo sur le circuit 04. Les temps de menu entre les deux courses sont coupés.
+La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle porte sur chaque rafraîchissement du test duo complet avec dense et sur un rafraîchissement sur six en solo. Le test ne valide ni une console réelle ni un firmware NeoSD. La commande optionnelle `capture` produit la [démonstration 0.8.12](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.12/Lotus-0.8.12-Neo-Geo.mp4). Elle affiche les vues du circuit 01 puis le duo sur le circuit 04. Les temps de menu entre les deux courses sont coupés.
 
 Pour encoder le fichier brut de démonstration à la cadence du MVS, utiliser FFmpeg avec libx264.
 
 ~~~bash
-ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.10-Neo-Geo.mp4
+ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -threads 6 -preset veryfast -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.12-Neo-Geo.mp4
 ~~~
 
 Les crédits des graphismes figurent dans [Sketchfab.md](../docs/Sketchfab.md) et sur la [page d’accueil](../README.md).

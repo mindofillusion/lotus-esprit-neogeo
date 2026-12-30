@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="498" viewBox="0 0 960 498" role="img" aria-labelledby="titre info">
+<title id="titre">Débit vidéo sur les 33 circuits en solo et en duo</title>
+<desc id="info">Sur Geolith, la moyenne passe de 48,946 à 49,998 images par seconde en solo et de 47,707 à 49,999 en duo.</desc>
+<rect width="960" height="498" rx="14" fill="#091423"/>
+<g fill="#eaf3ff" font-family="Segoe UI,Arial,sans-serif">
+<text x="34" y="41" font-weight="bold" font-size="24">Neo Geo · 33 circuits</text>
+<text x="34" y="66" fill="#afc3d9" font-size="15">Geolith MVS   /   Moyenne par circuit en images par seconde</text>
+<path d="M653 40h30" stroke="#ffa675" stroke-width="4"/><text x="694" y="46">0.8.11</text>
+<path d="M797 40h30" stroke="#52eac4" stroke-width="4"/><text x="838" y="46">0.8.12</text>
+<text x="34" y="96" font-size="18" font-weight="bold">Solo</text>
+<text x="908" y="96" text-anchor="end" font-size="17"><tspan fill="#ffa675">48,946</tspan>  →  <tspan fill="#52eac4">49,998 i/s</tspan></text>
+<path d="M76 224h841" stroke="#304058"/><text x="62" y="229" text-anchor="end" font-size="15" fill="#afc3d9">47</text>
+<path d="M76 188h841" stroke="#304058"/><text x="62" y="193" text-anchor="end" font-size="15" fill="#afc3d9">48</text>
+<path d="M76 152h841" stroke="#304058"/><text x="62" y="157" text-anchor="end" font-size="15" fill="#afc3d9">49</text>
+<path d="M76 116h841" stroke="#304058"/><text x="62" y="121" text-anchor="end" font-size="15" fill="#afc3d9">50</text>
+<polyline points="84,165.75 109.75,133.96 135.5,153.4 161.25,136.63 187,154.34 212.75,167.98 238.5,140.26 264.25,168.6 290,158.01 315.75,147.03 341.5,150.13 367.25,165.97 393,135.15 418.75,167.59 444.5,158.55 470.25,158.23 496,157.4 521.75,130.18 547.5,176.84 573.25,143.43 599,143.9 624.75,167.95 650.5,166.62 676.25,123.99 702,162.01 727.75,149.48 753.5,162.8 779.25,169.21 805,141.7 830.75,178.35 856.5,160.93 882.25,156.21 908,120.57" fill="none" stroke="#ffa675" stroke-width="2.5"/>
+<circle cx="84" cy="165.75" r="3" fill="#ffa675"><title>Circuit 1 · 0.8.11 · 48,618 i/s</title></circle>
+<circle cx="109.75" cy="133.96" r="3" fill="#ffa675"><title>Circuit 2 · 0.8.11 · 49,501 i/s</title></circle>
+<circle cx="135.5" cy="153.4" r="3" fill="#ffa675"><title>Circuit 3 · 0.8.11 · 48,961 i/s</title></circle>
+<circle cx="161.25" cy="136.63" r="3" fill="#ffa675"><title>Circuit 4 · 0.8.11 · 49,427 i/s</title></circle>
+<circle cx="187" cy="154.34" r="3" fill="#ffa675"><title>Circuit 5 · 0.8.11 · 48,935 i/s</title></circle>
+<circle cx="212.75" cy="167.98" r="3" fill="#ffa675"><title>Circuit 6 · 0.8.11 · 48,556 i/s</title></circle>
+<circle cx="238.5" cy="140.26" r="3" fill="#ffa675"><title>Circuit 7 · 0.8.11 · 49,326 i/s</title></circle>
+<circle cx="264.25" cy="168.6" r="3" fill="#ffa675"><title>Circuit 8 · 0.8.11 · 48,539 i/s</title></circle>
+<circle cx="290" cy="158.01" r="3" fill="#ffa675"><title>Circuit 9 · 0.8.11 · 48,833 i/s</title></circle>
+<circle cx="315.75" cy="147.03" r="3" fill="#ffa675"><title>Circuit 10 · 0.8.11 · 49,138 i/s</title></circle>
+<circle cx="341.5" cy="150.13" r="3" fill="#ffa675"><title>Circuit 11 · 0.8.11 · 49,052 i/s</title></circle>
+<circle cx="367.25" cy="165.97" r="3" fill="#ffa675"><title>Circuit 12 · 0.8.11 · 48,612 i/s</title></circle>
+<circle cx="393" cy="135.15" r="3" fill="#ffa675"><title>Circuit 13 · 0.8.11 · 49,468 i/s</title></circle>
+<circle cx="418.75" cy="167.59" r="3" fill="#ffa675"><title>Circuit 14 · 0.8.11 · 48,567 i/s</title></circle>
+<circle cx="444.5" cy="158.55" r="3" fill="#ffa675"><title>Circuit 15 · 0.8.11 · 48,818 i/s</title></circle>
+<circle cx="470.25" cy="158.23" r="3" fill="#ffa675"><title>Circuit 16 · 0.8.11 · 48,827 i/s</title></circle>
+<circle cx="496" cy="157.4" r="3" fill="#ffa675"><title>Circuit 17 · 0.8.11 · 48,850 i/s</title></circle>
+<circle cx="521.75" cy="130.18" r="3" fill="#ffa675"><title>Circuit 18 · 0.8.11 · 49,606 i/s</title></circle>
+<circle cx="547.5" cy="176.84" r="3" fill="#ffa675"><title>Circuit 19 · 0.8.11 · 48,310 i/s</title></circle>
+<circle cx="573.25" cy="143.43" r="3" fill="#ffa675"><title>Circuit 20 · 0.8.11 · 49,238 i/s</title></circle>
+<circle cx="599" cy="143.9" r="3" fill="#ffa675"><title>Circuit 21 · 0.8.11 · 49,225 i/s</title></circle>
+<circle cx="624.75" cy="167.95" r="3" fill="#ffa675"><title>Circuit 22 · 0.8.11 · 48,557 i/s</title></circle>
+<circle cx="650.5" cy="166.62" r="3" fill="#ffa675"><title>Circuit 23 · 0.8.11 · 48,594 i/s</title></circle>
+<circle cx="676.25" cy="123.99" r="3" fill="#ffa675"><title>Circuit 24 · 0.8.11 · 49,778 i/s</title></circle>
+<circle cx="702" cy="162.01" r="3" fill="#ffa675"><title>Circuit 25 · 0.8.11 · 48,722 i/s</title></circle>
+<circle cx="727.75" cy="149.48" r="3" fill="#ffa675"><title>Circuit 26 · 0.8.11 · 49,070 i/s</title></circle>
+<circle cx="753.5" cy="162.8" r="3" fill="#ffa675"><title>Circuit 27 · 0.8.11 · 48,700 i/s</title></circle>
+<circle cx="779.25" cy="169.21" r="3" fill="#ffa675"><title>Circuit 28 · 0.8.11 · 48,522 i/s</title></circle>
+<circle cx="805" cy="141.7" r="3" fill="#ffa675"><title>Circuit 29 · 0.8.11 · 49,286 i/s</title></circle>
+<circle cx="830.75" cy="178.35" r="3" fill="#ffa675"><title>Circuit 30 · 0.8.11 · 48,268 i/s</title></circle>
+<circle cx="856.5" cy="160.93" r="3" fill="#ffa675"><title>Circuit 31 · 0.8.11 · 48,752 i/s</title></circle>
+<circle cx="882.25" cy="156.21" r="3" fill="#ffa675"><title>Circuit 32 · 0.8.11 · 48,883 i/s</title></circle>
+<circle cx="908" cy="120.57" r="3" fill="#ffa675"><title>Circuit 33 · 0.8.11 · 49,873 i/s</title></circle>
+<polyline points="84,116 109.75,115.75 135.5,116.14 161.25,116.11 187,116.14 212.75,115.89 238.5,116 264.25,115.75 290,116.25 315.75,115.71 341.5,116.11 367.25,116.22 393,115.96 418.75,116.54 444.5,115.75 470.25,116.5 496,116.4 521.75,115.71 547.5,116.5 573.25,116.43 599,116.22 624.75,116.5 650.5,115.71 676.25,115.89 702,116.18 727.75,115.86 753.5,116 779.25,116.36 805,115.86 830.75,116.29 856.5,116.32 882.25,115.71 908,115.96" fill="none" stroke="#52eac4" stroke-width="2.5"/>
+<circle cx="84" cy="116" r="3" fill="#52eac4"><title>Circuit 1 · 0.8.12 · 50,000 i/s</title></circle>
+<circle cx="109.75" cy="115.75" r="3" fill="#52eac4"><title>Circuit 2 · 0.8.12 · 50,007 i/s</title></circle>
+<circle cx="135.5" cy="116.14" r="3" fill="#52eac4"><title>Circuit 3 · 0.8.12 · 49,996 i/s</title></circle>
+<circle cx="161.25" cy="116.11" r="3" fill="#52eac4"><title>Circuit 4 · 0.8.12 · 49,997 i/s</title></circle>
+<circle cx="187" cy="116.14" r="3" fill="#52eac4"><title>Circuit 5 · 0.8.12 · 49,996 i/s</title></circle>
+<circle cx="212.75" cy="115.89" r="3" fill="#52eac4"><title>Circuit 6 · 0.8.12 · 50,003 i/s</title></circle>
+<circle cx="238.5" cy="116" r="3" fill="#52eac4"><title>Circuit 7 · 0.8.12 · 50,000 i/s</title></circle>
+<circle cx="264.25" cy="115.75" r="3" fill="#52eac4"><title>Circuit 8 · 0.8.12 · 50,007 i/s</title></circle>
+<circle cx="290" cy="116.25" r="3" fill="#52eac4"><title>Circuit 9 · 0.8.12 · 49,993 i/s</title></circle>
+<circle cx="315.75" cy="115.71" r="3" fill="#52eac4"><title>Circuit 10 · 0.8.12 · 50,008 i/s</title></circle>
+<circle cx="341.5" cy="116.11" r="3" fill="#52eac4"><title>Circuit 11 · 0.8.12 · 49,997 i/s</title></circle>
+<circle cx="367.25" cy="116.22" r="3" fill="#52eac4"><title>Circuit 12 · 0.8.12 · 49,994 i/s</title></circle>
+<circle cx="393" cy="115.96" r="3" fill="#52eac4"><title>Circuit 13 · 0.8.12 · 50,001 i/s</title></circle>
+<circle cx="418.75" cy="116.54" r="3" fill="#52eac4"><title>Circuit 14 · 0.8.12 · 49,985 i/s</title></circle>
+<circle cx="444.5" cy="115.75" r="3" fill="#52eac4"><title>Circuit 15 · 0.8.12 · 50,007 i/s</title></circle>
+<circle cx="470.25" cy="116.5" r="3" fill="#52eac4"><title>Circuit 16 · 0.8.12 · 49,986 i/s</title></circle>
+<circle cx="496" cy="116.4" r="3" fill="#52eac4"><title>Circuit 17 · 0.8.12 · 49,989 i/s</title></circle>
+<circle cx="521.75" cy="115.71" r="3" fill="#52eac4"><title>Circuit 18 · 0.8.12 · 50,008 i/s</title></circle>
+<circle cx="547.5" cy="116.5" r="3" fill="#52eac4"><title>Circuit 19 · 0.8.12 · 49,986 i/s</title></circle>
+<circle cx="573.25" cy="116.43" r="3" fill="#52eac4"><title>Circuit 20 · 0.8.12 · 49,988 i/s</title></circle>
+<circle cx="599" cy="116.22" r="3" fill="#52eac4"><title>Circuit 21 · 0.8.12 · 49,994 i/s</title></circle>
+<circle cx="624.75" cy="116.5" r="3" fill="#52eac4"><title>Circuit 22 · 0.8.12 · 49,986 i/s</title></circle>
+<circle cx="650.5" cy="115.71" r="3" fill="#52eac4"><title>Circuit 23 · 0.8.12 · 50,008 i/s</title></circle>
+<circle cx="676.25" cy="115.89" r="3" fill="#52eac4"><title>Circuit 24 · 0.8.12 · 50,003 i/s</title></circle>
+<circle cx="702" cy="116.18" r="3" fill="#52eac4"><title>Circuit 25 · 0.8.12 · 49,995 i/s</title></circle>
+<circle cx="727.75" cy="115.86" r="3" fill="#52eac4"><title>Circuit 26 · 0.8.12 · 50,004 i/s</title></circle>
+<circle cx="753.5" cy="116" r="3" fill="#52eac4"><title>Circuit 27 · 0.8.12 · 50,000 i/s</title></circle>
+<circle cx="779.25" cy="116.36" r="3" fill="#52eac4"><title>Circuit 28 · 0.8.12 · 49,990 i/s</title></circle>
+<circle cx="805" cy="115.86" r="3" fill="#52eac4"><title>Circuit 29 · 0.8.12 · 50,004 i/s</title></circle>
+<circle cx="830.75" cy="116.29" r="3" fill="#52eac4"><title>Circuit 30 · 0.8.12 · 49,992 i/s</title></circle>
+<circle cx="856.5" cy="116.32" r="3" fill="#52eac4"><title>Circuit 31 · 0.8.12 · 49,991 i/s</title></circle>
+<circle cx="882.25" cy="115.71" r="3" fill="#52eac4"><title>Circuit 32 · 0.8.12 · 50,008 i/s</title></circle>
+<circle cx="908" cy="115.96" r="3" fill="#52eac4"><title>Circuit 33 · 0.8.12 · 50,001 i/s</title></circle>
+<text x="84" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">1</text>
+<text x="135.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">3</text>
+<text x="187" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">5</text>
+<text x="238.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">7</text>
+<text x="290" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">9</text>
+<text x="341.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">11</text>
+<text x="393" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">13</text>
+<text x="444.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">15</text>
+<text x="496" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">17</text>
+<text x="547.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">19</text>
+<text x="599" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">21</text>
+<text x="650.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">23</text>
+<text x="702" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">25</text>
+<text x="753.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">27</text>
+<text x="805" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">29</text>
+<text x="856.5" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">31</text>
+<text x="908" y="247" font-size="13" text-anchor="middle" fill="#afc3d9">33</text>
+<text x="34" y="282" font-size="18" font-weight="bold">Duo</text>
+<text x="908" y="282" text-anchor="end" font-size="17"><tspan fill="#ffa675">47,707</tspan>  →  <tspan fill="#52eac4">49,999 i/s</tspan></text>
+<path d="M76 410h841" stroke="#304058"/><text x="62" y="415" text-anchor="end" font-size="15" fill="#afc3d9">47</text>
+<path d="M76 374h841" stroke="#304058"/><text x="62" y="379" text-anchor="end" font-size="15" fill="#afc3d9">48</text>
+<path d="M76 338h841" stroke="#304058"/><text x="62" y="343" text-anchor="end" font-size="15" fill="#afc3d9">49</text>
+<path d="M76 302h841" stroke="#304058"/><text x="62" y="307" text-anchor="end" font-size="15" fill="#afc3d9">50</text>
+<polyline points="84,367.27 109.75,402.26 135.5,370.83 161.25,377.56 187,370.58 212.75,388.98 238.5,403.63 264.25,369.54 290,377.02 315.75,383.72 341.5,389.01 367.25,368.46 393,376.63 418.75,374.25 444.5,352.44 470.25,384.8 496,401 521.75,399.27 547.5,387.75 573.25,389.8 599,374.22 624.75,397.47 650.5,378.72 676.25,386.64 702,404.1 727.75,360.86 753.5,381.63 779.25,396.64 805,383.79 830.75,403.45 856.5,379.62 882.25,398.66 908,405.97" fill="none" stroke="#ffa675" stroke-width="2.5"/>
+<circle cx="84" cy="367.27" r="3" fill="#ffa675"><title>Circuit 1 · 0.8.11 · 48,187 i/s</title></circle>
+<circle cx="109.75" cy="402.26" r="3" fill="#ffa675"><title>Circuit 2 · 0.8.11 · 47,215 i/s</title></circle>
+<circle cx="135.5" cy="370.83" r="3" fill="#ffa675"><title>Circuit 3 · 0.8.11 · 48,088 i/s</title></circle>
+<circle cx="161.25" cy="377.56" r="3" fill="#ffa675"><title>Circuit 4 · 0.8.11 · 47,901 i/s</title></circle>
+<circle cx="187" cy="370.58" r="3" fill="#ffa675"><title>Circuit 5 · 0.8.11 · 48,095 i/s</title></circle>
+<circle cx="212.75" cy="388.98" r="3" fill="#ffa675"><title>Circuit 6 · 0.8.11 · 47,584 i/s</title></circle>
+<circle cx="238.5" cy="403.63" r="3" fill="#ffa675"><title>Circuit 7 · 0.8.11 · 47,177 i/s</title></circle>
+<circle cx="264.25" cy="369.54" r="3" fill="#ffa675"><title>Circuit 8 · 0.8.11 · 48,124 i/s</title></circle>
+<circle cx="290" cy="377.02" r="3" fill="#ffa675"><title>Circuit 9 · 0.8.11 · 47,916 i/s</title></circle>
+<circle cx="315.75" cy="383.72" r="3" fill="#ffa675"><title>Circuit 10 · 0.8.11 · 47,730 i/s</title></circle>
+<circle cx="341.5" cy="389.01" r="3" fill="#ffa675"><title>Circuit 11 · 0.8.11 · 47,583 i/s</title></circle>
+<circle cx="367.25" cy="368.46" r="3" fill="#ffa675"><title>Circuit 12 · 0.8.11 · 48,154 i/s</title></circle>
+<circle cx="393" cy="376.63" r="3" fill="#ffa675"><title>Circuit 13 · 0.8.11 · 47,927 i/s</title></circle>
+<circle cx="418.75" cy="374.25" r="3" fill="#ffa675"><title>Circuit 14 · 0.8.11 · 47,993 i/s</title></circle>
+<circle cx="444.5" cy="352.44" r="3" fill="#ffa675"><title>Circuit 15 · 0.8.11 · 48,599 i/s</title></circle>
+<circle cx="470.25" cy="384.8" r="3" fill="#ffa675"><title>Circuit 16 · 0.8.11 · 47,700 i/s</title></circle>
+<circle cx="496" cy="401" r="3" fill="#ffa675"><title>Circuit 17 · 0.8.11 · 47,250 i/s</title></circle>
+<circle cx="521.75" cy="399.27" r="3" fill="#ffa675"><title>Circuit 18 · 0.8.11 · 47,298 i/s</title></circle>
+<circle cx="547.5" cy="387.75" r="3" fill="#ffa675"><title>Circuit 19 · 0.8.11 · 47,618 i/s</title></circle>
+<circle cx="573.25" cy="389.8" r="3" fill="#ffa675"><title>Circuit 20 · 0.8.11 · 47,561 i/s</title></circle>
+<circle cx="599" cy="374.22" r="3" fill="#ffa675"><title>Circuit 21 · 0.8.11 · 47,994 i/s</title></circle>
+<circle cx="624.75" cy="397.47" r="3" fill="#ffa675"><title>Circuit 22 · 0.8.11 · 47,348 i/s</title></circle>
+<circle cx="650.5" cy="378.72" r="3" fill="#ffa675"><title>Circuit 23 · 0.8.11 · 47,869 i/s</title></circle>
+<circle cx="676.25" cy="386.64" r="3" fill="#ffa675"><title>Circuit 24 · 0.8.11 · 47,649 i/s</title></circle>
+<circle cx="702" cy="404.1" r="3" fill="#ffa675"><title>Circuit 25 · 0.8.11 · 47,164 i/s</title></circle>
+<circle cx="727.75" cy="360.86" r="3" fill="#ffa675"><title>Circuit 26 · 0.8.11 · 48,365 i/s</title></circle>
+<circle cx="753.5" cy="381.63" r="3" fill="#ffa675"><title>Circuit 27 · 0.8.11 · 47,788 i/s</title></circle>
+<circle cx="779.25" cy="396.64" r="3" fill="#ffa675"><title>Circuit 28 · 0.8.11 · 47,371 i/s</title></circle>
+<circle cx="805" cy="383.79" r="3" fill="#ffa675"><title>Circuit 29 · 0.8.11 · 47,728 i/s</title></circle>
+<circle cx="830.75" cy="403.45" r="3" fill="#ffa675"><title>Circuit 30 · 0.8.11 · 47,182 i/s</title></circle>
+<circle cx="856.5" cy="379.62" r="3" fill="#ffa675"><title>Circuit 31 · 0.8.11 · 47,844 i/s</title></circle>
+<circle cx="882.25" cy="398.66" r="3" fill="#ffa675"><title>Circuit 32 · 0.8.11 · 47,315 i/s</title></circle>
+<circle cx="908" cy="405.97" r="3" fill="#ffa675"><title>Circuit 33 · 0.8.11 · 47,112 i/s</title></circle>
+<polyline points="84,302.04 109.75,302.43 135.5,301.82 161.25,302.04 187,302.11 212.75,302.29 238.5,302.04 264.25,301.75 290,301.82 315.75,300.78 341.5,302.29 367.25,302.11 393,302.32 418.75,302.43 444.5,302.4 470.25,302.07 496,302.47 521.75,302.32 547.5,302.18 573.25,302.36 599,302.18 624.75,302.11 650.5,302.04 676.25,301.86 702,301.86 727.75,302.14 753.5,302.22 779.25,301.93 805,301.89 830.75,300.96 856.5,302.4 882.25,302.07 908,301.93" fill="none" stroke="#52eac4" stroke-width="2.5"/>
+<circle cx="84" cy="302.04" r="3" fill="#52eac4"><title>Circuit 1 · 0.8.12 · 49,999 i/s</title></circle>
+<circle cx="109.75" cy="302.43" r="3" fill="#52eac4"><title>Circuit 2 · 0.8.12 · 49,988 i/s</title></circle>
+<circle cx="135.5" cy="301.82" r="3" fill="#52eac4"><title>Circuit 3 · 0.8.12 · 50,005 i/s</title></circle>
+<circle cx="161.25" cy="302.04" r="3" fill="#52eac4"><title>Circuit 4 · 0.8.12 · 49,999 i/s</title></circle>
+<circle cx="187" cy="302.11" r="3" fill="#52eac4"><title>Circuit 5 · 0.8.12 · 49,997 i/s</title></circle>
+<circle cx="212.75" cy="302.29" r="3" fill="#52eac4"><title>Circuit 6 · 0.8.12 · 49,992 i/s</title></circle>
+<circle cx="238.5" cy="302.04" r="3" fill="#52eac4"><title>Circuit 7 · 0.8.12 · 49,999 i/s</title></circle>
+<circle cx="264.25" cy="301.75" r="3" fill="#52eac4"><title>Circuit 8 · 0.8.12 · 50,007 i/s</title></circle>
+<circle cx="290" cy="301.82" r="3" fill="#52eac4"><title>Circuit 9 · 0.8.12 · 50,005 i/s</title></circle>
+<circle cx="315.75" cy="300.78" r="3" fill="#52eac4"><title>Circuit 10 · 0.8.12 · 50,034 i/s</title></circle>
+<circle cx="341.5" cy="302.29" r="3" fill="#52eac4"><title>Circuit 11 · 0.8.12 · 49,992 i/s</title></circle>
+<circle cx="367.25" cy="302.11" r="3" fill="#52eac4"><title>Circuit 12 · 0.8.12 · 49,997 i/s</title></circle>
+<circle cx="393" cy="302.32" r="3" fill="#52eac4"><title>Circuit 13 · 0.8.12 · 49,991 i/s</title></circle>
+<circle cx="418.75" cy="302.43" r="3" fill="#52eac4"><title>Circuit 14 · 0.8.12 · 49,988 i/s</title></circle>
+<circle cx="444.5" cy="302.4" r="3" fill="#52eac4"><title>Circuit 15 · 0.8.12 · 49,989 i/s</title></circle>
+<circle cx="470.25" cy="302.07" r="3" fill="#52eac4"><title>Circuit 16 · 0.8.12 · 49,998 i/s</title></circle>
+<circle cx="496" cy="302.47" r="3" fill="#52eac4"><title>Circuit 17 · 0.8.12 · 49,987 i/s</title></circle>
+<circle cx="521.75" cy="302.32" r="3" fill="#52eac4"><title>Circuit 18 · 0.8.12 · 49,991 i/s</title></circle>
+<circle cx="547.5" cy="302.18" r="3" fill="#52eac4"><title>Circuit 19 · 0.8.12 · 49,995 i/s</title></circle>
+<circle cx="573.25" cy="302.36" r="3" fill="#52eac4"><title>Circuit 20 · 0.8.12 · 49,990 i/s</title></circle>
+<circle cx="599" cy="302.18" r="3" fill="#52eac4"><title>Circuit 21 · 0.8.12 · 49,995 i/s</title></circle>
+<circle cx="624.75" cy="302.11" r="3" fill="#52eac4"><title>Circuit 22 · 0.8.12 · 49,997 i/s</title></circle>
+<circle cx="650.5" cy="302.04" r="3" fill="#52eac4"><title>Circuit 23 · 0.8.12 · 49,999 i/s</title></circle>
+<circle cx="676.25" cy="301.86" r="3" fill="#52eac4"><title>Circuit 24 · 0.8.12 · 50,004 i/s</title></circle>
+<circle cx="702" cy="301.86" r="3" fill="#52eac4"><title>Circuit 25 · 0.8.12 · 50,004 i/s</title></circle>
+<circle cx="727.75" cy="302.14" r="3" fill="#52eac4"><title>Circuit 26 · 0.8.12 · 49,996 i/s</title></circle>
+<circle cx="753.5" cy="302.22" r="3" fill="#52eac4"><title>Circuit 27 · 0.8.12 · 49,994 i/s</title></circle>
+<circle cx="779.25" cy="301.93" r="3" fill="#52eac4"><title>Circuit 28 · 0.8.12 · 50,002 i/s</title></circle>
+<circle cx="805" cy="301.89" r="3" fill="#52eac4"><title>Circuit 29 · 0.8.12 · 50,003 i/s</title></circle>
+<circle cx="830.75" cy="300.96" r="3" fill="#52eac4"><title>Circuit 30 · 0.8.12 · 50,029 i/s</title></circle>
+<circle cx="856.5" cy="302.4" r="3" fill="#52eac4"><title>Circuit 31 · 0.8.12 · 49,989 i/s</title></circle>
+<circle cx="882.25" cy="302.07" r="3" fill="#52eac4"><title>Circuit 32 · 0.8.12 · 49,998 i/s</title></circle>
+<circle cx="908" cy="301.93" r="3" fill="#52eac4"><title>Circuit 33 · 0.8.12 · 50,002 i/s</title></circle>
+<text x="84" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">1</text>
+<text x="135.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">3</text>
+<text x="187" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">5</text>
+<text x="238.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">7</text>
+<text x="290" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">9</text>
+<text x="341.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">11</text>
+<text x="393" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">13</text>
+<text x="444.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">15</text>
+<text x="496" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">17</text>
+<text x="547.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">19</text>
+<text x="599" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">21</text>
+<text x="650.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">23</text>
+<text x="702" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">25</text>
+<text x="753.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">27</text>
+<text x="805" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">29</text>
+<text x="856.5" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">31</text>
+<text x="908" y="433" font-size="13" text-anchor="middle" fill="#afc3d9">33</text>
+<text x="34" y="474" fill="#afc3d9" font-size="15">Les moyennes par mode tiennent compte de la durée de chaque course.</text></g></svg>

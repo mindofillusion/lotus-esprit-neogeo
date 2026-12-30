@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotus 0.8.11 · Les contacts au sol</title>
+<style>
+*{box-sizing:border-box}body{max-width:970px;background:#0c111c;color:#ecf0f9;margin:36px auto;padding:0 20px;font:16px/1.48 system-ui}h1{font-size:clamp(24px,4vw,36px);margin:7px 0 12px;line-height:1.2}
+b,output{color:#ffcb60;font:600 15px Consolas,monospace}p{color:#b4c3d6;margin:0 0 22px}
+article{display:grid;grid-template-columns:1.2fr 1fr;border:1px solid #394256;border-radius:12px;overflow:hidden;background:#151d2b}
+svg{display:block;width:100%;height:100%;background:#101622}section{padding:24px}label{display:block;margin:18px 0 4px}output{float:right}input{width:100%;accent-color:#ffc35c}
+button{color:white;background:#202b40;border:1px solid #475976;border-radius:5px;font:inherit;cursor:pointer;margin:0 5px 5px 0;padding:7px 12px}
+button:hover,button:focus{border-color:#f6cb70}#readout{font-weight:bold;font-size:19px;margin-top:8px}small{display:block;color:#a6bdd1;margin:7px 0}
+@media(max-width:720px){article{grid-template-columns:1fr}svg{max-height:350px}body{margin:16px auto}section{padding:16px}}
+</style>
+<b>LOTUS THE TRIBUTE　/　0.8.11　/　NEO GEO</b>
+<h1>Où les voitures se touchent-elles ?</h1>
+<p>Vue de dessus. Fais varier le braquage et la position de la voiture mauve. Les pointillés indiquent les sections communes aux deux voitures avant la correction physique.</p>
+<article>
+<svg viewBox="0 0 440 420" role="img" aria-label="Les deux trapèzes au sol, nez vers le haut">
+<defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22,0 H0 V22" fill="none" stroke="#243044"/></pattern></defs>
+<path fill="url(#grid)" d="M0 0H440V420H0Z"/>
+<path d="M30 0V420M410 0V420" stroke="#596578" stroke-width="2"/>
+<path d="M220 0V420" stroke="#596578" stroke-width="2" stroke-dasharray="20 18"/>
+<g fill-opacity=".29" stroke-width="2.5">
+<polygon id="green" fill="#33e9be" stroke="#33e9be"/><polygon id="pink" fill="#f46fc8" stroke="#f46fc8"/>
+</g>
+<path id="edges" stroke="#ffcb60" stroke-width="1.5" stroke-dasharray="4 5"/>
+<g fill="#e1e9fa" font-size="13" text-anchor="middle" font-family="Consolas,monospace"><text x="220" y="24">↑ SENS DE LA COURSE</text><text x="220" y="400">LONGUEUR 48　·　ARRIÈRE 72　·　NEZ 60</text></g>
+</svg>
+<section>
+<button id="follow">En file</button><button id="side">Côte à côte</button><button id="nose">En virage</button>
+<label for="dx">Écart latéral <output id="vx"></output></label><input id="dx" type="range" min="-110" max="110" value="74">
+<label for="dz">Avance de la verte <output id="vz"></output></label><input id="dz" type="range" min="0" max="65" value="4">
+<label for="sa">Braquage de la verte <output id="va"></output></label><input id="sa" type="range" min="-4" max="4" value="4">
+<label for="sb">Braquage de la mauve <output id="vb"></output></label><input id="sb" type="range" min="-4" max="4" value="-4">
+<div aria-live="polite" id="readout"></div><small id="detail"></small>
+</section>
+</article>
+<small>Les axes longitudinal et latéral utilisent des échelles différentes. Les angles extrêmes sont ceux des deux joueurs. Le trafic automatique braque moins fort.</small>
+<script>
+const $=id=>document.getElementById(id)
+const ids=['dx','dz','sa','sb']
+function preset(values){ids.forEach((k,i)=>$(k).value=values[i]);draw()}
+function draw(){
+ const [x,z,a,b]=ids.map((k,i)=>{const v=+$(k).value;$(["vx","vz","va","vb"][i]).textContent=v;return v})
+ const base=210+(z+48)*1.44
+ function shape(id,c,d,s){
+   const r=220+1.62*(c-s), f=220+1.62*(c+3*s), y=base-d*2.88
+   $(id).setAttribute("points",[[r-58.32,y],[r+58.32,y],[f+48.6,y-138.24],[f-48.6,y-138.24]].join(" "))
+ }
+ shape('green',-x/2,z,a);shape('pink',x/2,0,b)
+ const sign=x>=0?1:-1,t=(z+4)>>3
+ const rear=72-t-sign*(x-b+a+((b*z*43+256)>>9))
+ const nose=60+t-sign*(x+3*(b-a)+((a*z*43+256)>>9))
+ const shift=Math.max(rear,nose), hit=z<48&&shift>0
+ $('edges').setAttribute("d",z>=48?"":"M60 "+(base-2.88*z)+"h320 M60 "+(base-138.24)+"h320")
+ $('readout').style.color=hit?'#ffcb60':'#33e9be'
+ $('readout').textContent=hit?'Contact détecté':'Passage libre'
+ $('detail').textContent=z>=48?'Une longueur de voiture ou plus sépare les deux pare-chocs arrière.':'Écart latéral minimal de '+(Math.abs(x)+shift)+' unités. '+(nose>rear?'Le nez de la mauve fixe la limite.':'L’arrière de la verte fixe la limite.')
+}
+ids.forEach(k=>$(k).oninput=draw)
+$('follow').onclick=()=>preset([0,48,0,0])
+$('side').onclick=()=>preset([74,4,0,0])
+$('nose').onclick=()=>preset([74,4,4,-4])
+draw()
+</script></html>

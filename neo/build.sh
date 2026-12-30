@@ -1,11 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$src/../target/neo"
 dst="$(cd "$src/../target/neo" && pwd)"
 cd "${IR68_KIT:?Set IR68_KIT to the installed IR68 workshop}"
 root="$PWD"
 source ./env.sh
-cp "$src/cart.rs" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
+mkdir -p "$dst/codegen"
+cp "$src"/codegen/*.py "$src"/codegen/*.s "$dst/codegen/"
+cp "$src/../src/body.rs" "$src/cart.rs" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
 export PYTHONPATH="$root/console:$PYTHONPATH" IR68_VASM="$root/vasmm68k_mot"
 args=(--edition=2021 --target m68k-unknown-linux-gnu -Ctarget-cpu=M68000 -Crelocation-model=static -Copt-level=1 -Ccode-model=large -Cpanic=abort -Coverflow-checks=off -Ccodegen-units=1 --crate-type=rlib --extern core="$root/lab/IR68/libcore-m68k.rmeta" --extern compiler_builtins="$root/lab/IR68/libcompiler_builtins-m68k.rmeta" -L "dependency=$root/lab/IR68")
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
@@ -13,6 +16,9 @@ export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
 host="$dst/host"
 mkdir -p "$host"
 rust="$root/sysroot/usr/bin/rustc"
+# Compile all cartridge assets directly from the repository with the host compiler.
+"$rust" --edition=2021 -O "$src/../src/main.rs" -o "$host/lotus-neo-assets"
+"$host/lotus-neo-assets" "$dst"
 native=(--edition=2021 --crate-type=rlib -L "dependency=$host")
 for name in ir68_3d ir68_portal pad68 audio68 ir68_fps ir68_2d; do
     file="port/$name/lib.rs"

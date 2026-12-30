@@ -3,7 +3,6 @@
 *.rgba binary
 *.rgb binary
 *.png binary
-*.exe binary
 *.idx binary
 *.neo binary
 *.sh text eol=lf

@@ -1,0 +1,49 @@
+"""On the build host compare two linked cartridges, including entire video RAM."""
+import argparse
+import concurrent.futures
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+kit = Path(os.environ["IR68_KIT"])
+sys.path.insert(0, str(kit / "console"))
+from elf68 import link
+
+def inputs(root):
+    folder = root / 'target/neo'
+    code, meta = link((folder / 'lotus.o').read_bytes())
+    program = folder / 'program.bin'
+    assert program.read_bytes()[4096:4096+len(code)] == code
+    sym = meta['symboles']
+    return [str(program), *map(str, (sym['ir68_init'], sym['ir68_frame'],
+                                   sym['LOTUS'], meta['initial'], meta['ram']))]
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('reference', type=Path)
+    parser.add_argument('candidate', type=Path)
+    parser.add_argument('--jobs', type=int, default=4)
+    args = parser.parse_args()
+    base = inputs(args.reference)
+    new = inputs(args.candidate)
+    for artifact in ('pal.bin', 'video.bin', 'columns.bin', 'track.bin','profile.bin','sky.bin'):
+        a,b = ((root/'target/neo'/artifact).read_bytes() for root in (args.reference,args.candidate))
+        assert a == b, artifact
+    with tempfile.TemporaryDirectory() as td:
+        cpu = Path(os.environ.get('IR68_MUSASHI', kit / 'tmp/core/m68k'))
+        exe = Path(td)/'replay'
+        subprocess.run(['cc','-O2','-I',cpu,Path(__file__).with_suffix('.c'),
+                        cpu/'m68kcpu.c',cpu/'m68kops.c','-lm','-o',exe],check=True)
+        def replay(job):
+            duo,track = job
+            return subprocess.check_output([exe,*base,*new,str(duo),str(track)],text=True)
+        print('track,players,refreshes,steps,old_cycles,new_cycles,old_peak,new_peak,old_late,new_late', flush=True)
+        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+            jobs = ((duo,k) for k in range(33) for duo in [0,1])
+            for line in pool.map(replay,jobs):
+                print(line,end='',flush=True)
+
+if __name__ == '__main__':
+    main()

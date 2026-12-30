@@ -72,19 +72,14 @@ fn rect(v: &Canvas, x: usize, y: usize, w: usize, h: usize) -> Vec<u32> {
         .flat_map(|j| v.pixels[j * 320 + x..j * 320 + x + w].iter().copied())
         .collect()
 }
-#[test]
-#[ignore = "Build the Neo Geo C ROM and track tables"]
-fn export_neo() {
-    let out = std::path::PathBuf::from(std::env::var("NEO_BUILD").unwrap());
-    std::fs::create_dir_all(&out).unwrap();
+pub fn export_neo(out: &std::path::Path) {
+    std::fs::create_dir_all(out).unwrap();
     let mut a = Cart {
         c: vec![0; 128],
         pal: vec![0; 8192],
         defs: String::new(),
     };
     let mut v = Canvas::new();
-    v.tribute = true;
-    v.clip = 224;
     for (i, c) in [0xfff5dc, 0xffc040, 0x52faff, 0xff5353].iter().enumerate() {
         a.palette(i, &[0, *c, 0x060915]);
     }
@@ -94,7 +89,8 @@ fn export_neo() {
     ];
     a.palette(4, &logo);
     a.mark("TITLE");
-    v.menu(&Panel::default());
+    v.picture(include_bytes!("../data/ui0.rgb"), 3);
+    v.tribute();
     a.image(320, 128, &logo, &v.pixels[..320 * 128]);
     a.mark("CREDITS");
     v.picture(include_bytes!("../data/ui1.rgb"), 1);
@@ -109,10 +105,13 @@ fn export_neo() {
         for cabin in [false, true] {
             for step in 0..6 {
                 v.pixels.fill(0x1000000);
-                let mut c = Car::default();
-                c.speed = step * 42;
-                c.gear = step.max(1);
-                v.onboard(c, 0, if small { 112 } else { 224 }, cabin);
+                v.onboard(
+                    step * 42,
+                    step.max(1),
+                    0,
+                    if small { 112 } else { 224 },
+                    cabin,
+                );
                 a.image(
                     320,
                     64,
