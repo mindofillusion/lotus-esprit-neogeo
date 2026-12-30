@@ -21,6 +21,7 @@ fn main() {
         sprites.push(pose, 3, [56, 48], &[0; 21]).unwrap();
     }
     assert_eq!(ARCADE - CARS, 1428 * 21);
-    assert_eq!(sprites.count(), 1428 + 9);
+    assert_eq!(ARCADE_DUO - ARCADE, 9 * 21);
+    assert_eq!(sprites.count(), 1428 + 18);
     fs::write("cart.sprites", sprites.bytes()).unwrap();
 }

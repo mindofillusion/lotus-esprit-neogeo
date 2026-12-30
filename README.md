@@ -1,10 +1,16 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo et Windows x64 · 0.8.9 · Rust et IR68**
+**Neo Geo et Windows x64 · 0.8.10 · Rust et IR68**
 
 [Construction de la cartouche et mesures](neo/README.md) · [Dernière publication 0.8.7](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.7)
 
-La version 0.8.9 introduit les **phares directionnels** sur le circuit 25. La projection des faisceaux suit le braquage de chaque voiture. La vue Arcade reçoit [neuf nouvelles poses](docs/Sketchfab.md) tirées du modèle 3D, à l’échelle de la voiture Amiga. Les 33 panoramas sont générés en Rust. Chaque relief emploie 30 couleurs et défile trois fois plus vite que le ciel.
+La **caméra 5 en duo** utilise désormais une élévation de 3° pour les deux pilotes et leurs adversaires. Les neuf poses de la Lotus ont été rendues à nouveau à partir du modèle 3D. Le solo conserve son angle de 9°. Les dimensions, la ligne de contact des pneus et l’orientation des phares sont inchangées.
+
+| Circuit 25 · 0.8.9 · 9° | Même instant · 0.8.10 · 3° |
+| --- | --- |
+| ![Avant](docs/neo/camera5-089.png) | ![Après](docs/neo/camera5-0810.png) |
+
+La version 0.8.9 a introduit les **phares directionnels** sur le circuit 25. La projection des faisceaux suit le braquage de chaque voiture. La vue Arcade reçoit [neuf nouvelles poses](docs/Sketchfab.md) tirées du modèle 3D, à l’échelle de la voiture Amiga. Les 33 panoramas sont générés en Rust. Chaque relief emploie 30 couleurs et défile trois fois plus vite que le ciel.
 
 | Vue Arcade | Avant | Après |
 | --- | --- | --- |

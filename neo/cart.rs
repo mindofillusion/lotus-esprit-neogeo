@@ -861,7 +861,7 @@ unsafe fn render(id: u16, pos: u16) {
         4 => vehicle_pose(
             160,
             floor,
-            ((ARCADE - CARS) / 21) as u16 + (p.steer + 4) as u16,
+            (((if split { ARCADE_DUO } else { ARCADE }) - CARS) / 21) as u16 + (p.steer + 4) as u16,
             id + p.brake,
             189,
         ),
@@ -994,7 +994,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.9");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.10");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {

@@ -80,7 +80,7 @@ def check_lamps():
    offset=([-16,-12,-8,-4,0,4,8,12,16]+[-27,-17,-10,-3,0,3,10,17,27])[step]
    assert x==(128 if cabin else 96)+offset,(n,x,step)
    if step<9:continue
-   first=64*(1428+step-9)
+   first=64*(1428+9*int(pair)+step-9)
    count=struct.unpack_from('>H',records,first)[0]
    tiles=[struct.unpack_from('>H',records,first+6+8*i)[0] for i in range(count)]
    actual=[word(64*i) for i in range(page+71,page+94)
@@ -132,7 +132,7 @@ if 'arcade' in sys.argv or 'night' in sys.argv:
    prev=current
    seen.add(me[3])
    print(t,*state,*me,*peer,file=traces)
-   if t in (116,231,318,384,403,508,703,794,863):snap(prefix+label+'-'+str(t))
+   if t in (116,231,318,352,384,403,508,703,794,863):snap(prefix+label+'-'+str(t))
   record=None
  assert seen==set(range(-4,5)) and peak<=96,(seen,peak)
  if night and 'aim' in sys.argv:

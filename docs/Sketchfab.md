@@ -2,11 +2,11 @@
 
 Les sprites du joueur et des concurrents dérivent du [modèle de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les captures et leurs adaptations graphiques conservent cette attribution. La voiture de 1983 a des persiennes et un becquet intégré, différents de la Turbo SE plus récente.
 
-Le [visualiseur officiel](https://sketchfab.com/developers/viewer/functions) produit 191 PNG transparents de 864 × 336 pixels. La caméra décrit un arc de rayon 1380 autour de (0, 0, 50). Le champ vertical reste à 8,7° pour les élévations de 3°, 9° et 12°. Les 122 images d’origine couvrent −60° à +60°. La série side ajoute 60 images entre 62° et 90° de chaque côté, pour les deux élévations. Ces deux séries utilisent un pas de 2°. Les deux côtés sont rendus séparément.
+Le [visualiseur officiel](https://sketchfab.com/developers/viewer/functions) produit 200 PNG transparents de 864 × 336 pixels. La caméra décrit un arc de rayon 1380 autour de (0, 0, 50). Le champ vertical reste à 8,7° pour les élévations de 3°, 9° et 12°. Les 122 images d’origine couvrent −60° à +60°. La série side ajoute 60 images entre 62° et 90° de chaque côté, pour les deux élévations. Ces deux séries utilisent un pas de 2°. Les deux côtés sont rendus séparément.
 
-## Les neuf poses Arcade
+## Les neuf poses Arcade par hauteur de caméra
 
-La série classic utilise neuf rendus supplémentaires à 9° d’élévation. Le cadrage a été choisi en comparant la position verticale des feux sur des essais à 8°, 9° et 10°. Le braquage est calibré sur le déplacement latéral du centre du bandeau arrière. L’angle de la caméra Amiga est estimé à partir de ces repères.
+La série classic comporte deux jeux de neuf rendus. La version 0.8.10 emploie une élévation de 3° en duo pour retrouver la hauteur des autres voitures. Le solo conserve ses rendus à 9°. Le cadrage a été choisi en comparant la position verticale des feux sur des essais à 8°, 9° et 10°. Le braquage est calibré sur le déplacement latéral du centre du bandeau arrière. L’angle de la caméra Amiga est estimé à partir de ces repères.
 
 | Braquage | Angle de la pose | Dimensions en pixels |
 | --- | ---: | ---: |
@@ -16,7 +16,7 @@ La série classic utilise neuf rendus supplémentaires à 9° d’élévation. L
 | ±3 | ±8,5° | 70 × 39 |
 | ±4 | ±13° | 72 × 39 |
 
-Les fichiers classic9p0.png à classic9p8.png sont réduits à leur taille finale à partir des rendus transparents. Le convertisseur lit les dimensions des images de référence. Les pixels de la nouvelle carrosserie proviennent du modèle. La banque data/arcade.idx contient les neuf poses. La ligne des pneus reste ancrée à la même hauteur en solo et en duo.
+Les fichiers classic9p0.png à classic9p8.png et classic3p0.png à classic3p8.png sont réduits à leur taille finale à partir des rendus transparents. Le convertisseur lit les dimensions des images de référence. Les pixels de la nouvelle carrosserie proviennent du modèle. La banque data/arcade.idx contient les neuf poses solo puis les neuf poses duo. La ligne des pneus reste ancrée à la même hauteur en solo et en duo.
 
 ## Reproduction
 

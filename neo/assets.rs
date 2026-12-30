@@ -168,22 +168,28 @@ fn export_neo() {
         }
     }
 
-    // The classic view always uses the same elevation, also in split screen.
+    // Separate Arcade banks share their ground anchor: 9 degrees in solo,
+    // 3 degrees alongside the low-angle traffic in split screen.
     // The last tyre row is immediately above the anchor. For odd widths
     // centre the middle pixel on x=0, just like the original projection.
     a.mark("ARCADE");
-    for pose in 0..9 {
-        let p = rear::Pose::arcade(pose);
-        let width = p.w as usize;
-        let height = p.h as usize;
-        assert_eq!(width, [72, 70, 67, 67, 64, 67, 67, 70, 72][pose]);
-        assert_eq!(height, 39);
-        let mut tile = [0u8; 112 * 48];
-        for (y, row) in p.pixels.chunks_exact(width).enumerate() {
-            let at = (48 - height + y) * 112 + 56 - width / 2;
-            tile[at..at + width].copy_from_slice(row);
+    for split in [false, true] {
+        if split {
+            a.mark("ARCADE_DUO");
         }
-        a.tiles(112, 48, &tile);
+        for pose in 0..9 {
+            let p = rear::Pose::arcade(pose, split);
+            let width = p.w as usize;
+            let height = p.h as usize;
+            assert_eq!(width, [72, 70, 67, 67, 64, 67, 67, 70, 72][pose]);
+            assert_eq!(height, 39);
+            let mut tile = [0u8; 112 * 48];
+            for (y, row) in p.pixels.chunks_exact(width).enumerate() {
+                let at = (48 - height + y) * 112 + 56 - width / 2;
+                tile[at..at + width].copy_from_slice(row);
+            }
+            a.tiles(112, 48, &tile);
+        }
     }
     a.mark("TREES");
     for (kind, (theme, seed)) in [(1, 1), (0, 1), (2, 1), (4, 1)].into_iter().enumerate() {

@@ -743,7 +743,7 @@ impl Canvas {
                     ((((284 - sx) >> 2) + ((-map.direction(depth)) >> 2) + steer) >> 3).clamp(0, 8);
                 let idx = car_image(if st < 0 { 16 } else { st as usize }, angle as usize);
                 if self.tribute {
-                    let pose = rear::Pose::arcade(angle as usize);
+                    let pose = rear::Pose::arcade(angle as usize, r.players() == 2);
                     let height = word(cars, long(cars, idx * 4) + 2) as i32;
                     if r.course == 24 {
                         self.rival_light(
@@ -845,7 +845,14 @@ impl Canvas {
                 let player_x = 140 - i32::from(lines[map.height as usize - 1].pit);
                 if self.tribute {
                     self.clip = y + h;
-                    self.rear(&rear::Pose::arcade(pose), i, c.braking, player_x, bottom, y);
+                    self.rear(
+                        &rear::Pose::arcade(pose, r.players() == 2),
+                        i,
+                        c.braking,
+                        player_x,
+                        bottom,
+                        y,
+                    );
                     self.clip = 224;
                 } else {
                     // Preserve the Amiga comparison mode and its overlays.
@@ -1612,13 +1619,21 @@ mod tribute_checks {
     fn arcade_pose_geometry() {
         let expected = [72, 70, 67, 67, 64, 67, 67, 70, 72];
         for (i, w) in expected.into_iter().enumerate() {
-            let frame = rear::Pose::arcade(i);
-            assert_eq!((frame.w, frame.h), (w, 39));
-            assert!(frame.pixels.iter().all(|&x| x < 16));
-            assert!(frame.pixels[(38 * w) as usize..].iter().any(|&v| v != 0));
-            assert!(frame.pixels.contains(&8));
-            for (x, y) in frame.contact {
-                assert!((0..w).contains(&x) && y <= 39);
+            let upper = rear::Pose::arcade(i, false);
+            let lower = rear::Pose::arcade(i, true);
+            // With a lower viewpoint the rear light panel is higher in the sprite.
+            let lens = |pose: &rear::Pose| {
+                pose.pixels.iter().position(|k| *k == 8).unwrap() as i32 / pose.w
+            };
+            assert!(lens(&upper) > lens(&lower));
+            for frame in [upper, lower] {
+                assert_eq!((frame.w, frame.h), (w, 39));
+                assert!(frame.pixels.iter().all(|&x| x < 16));
+                assert!(frame.pixels[(38 * w) as usize..].iter().any(|&v| v != 0));
+                assert!(frame.pixels.contains(&8));
+                for (x, y) in frame.contact {
+                    assert!((0..w).contains(&x) && y <= 39);
+                }
             }
         }
     }

@@ -32,7 +32,7 @@ for (offset,) in struct.iter_unpack('>I', part('idx')):
     assert 1 <= len(columns) <= 7
     records.extend((struct.pack('>Hh', len(columns), first) + b''.join(columns)).ljust(64,b'\0'))
 poses = len(records) // 64
-assert poses == 1428 + 9
+assert poses == 1428 + 18
 Path('columns.bin').write_bytes(records)
 # Keep all direct-address planes consecutive after the deduplicated poses.
 end = base + poses*21

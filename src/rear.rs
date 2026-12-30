@@ -48,9 +48,12 @@ impl Pose {
             Self::new(angle, true, stage)
         }
     }
-    pub fn arcade(steering_index: usize) -> Self {
+    pub fn arcade(steering_index: usize, split: bool) -> Self {
         assert!(steering_index < 9);
-        Self::read_pose(include_bytes!("../data/arcade.idx"), steering_index * 4)
+        Self::read_pose(
+            include_bytes!("../data/arcade.idx"),
+            (steering_index + 9 * usize::from(split)) * 4,
+        )
     }
     fn at(slot: usize) -> Self {
         Self::read_pose(DATA, slot)

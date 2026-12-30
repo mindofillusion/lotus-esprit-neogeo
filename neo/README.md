@@ -1,6 +1,12 @@
-# Cartouche Lotus 0.8.9
+# Cartouche Lotus 0.8.10
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
+
+## Caméra 5 en écran partagé
+
+Les neuf poses supplémentaires à 3° occupent 123 tuiles uniques de plus après découpage, soit 15 744 octets. La cartouche reste dans la région C de 32 Mio. Le pas de braquage est commun aux deux élévations. Le test aim vérifie le choix du bloc de neuf poses en lisant les adresses de tuiles de la page affichée.
+
+Les enregistrements Geolith 0.8.9 et 0.8.10 couvrent chacun 900 rafraîchissements sur quatre séquences. Les deux séquences solo sont identiques pixel par pixel. Les seules différences en duo sont dans les rectangles de 72 × 39 pixels des pilotes. Le [contrôle](camera_compare.py) prend les deux dossiers de construction en arguments après les captures arcade et night dans chaque mode. Le passage illustré dans le README est la trame 352 du test night duo, avec une numérotation commençant à zéro.
 
 ## Résultats sous Geolith MVS
 
@@ -26,7 +32,7 @@ Le faisceau du pilote occupe huit colonnes. En vue Capot et Cockpit il en occupe
 | Solo | 760 images · 49,98 images/s | 760 images · 49,98 images/s |
 | Duo avec braquages opposés | 760 images · 49,98 images/s | 754 images · 49,58 images/s |
 
-Le témoin est une construction séparée de la même révision, où les quatre conditions de course nocturne dans cart.rs sont remplacées par faux. Il reçoit la même séquence de commandes. Le test aim décode séparément les adresses de tuiles des voitures Arcade et des faisceaux dans la page affichée. Les neuf poses ont été observées pour chaque joueur. Le [contrôle de jour](compare.py) compare les entrées, la télémétrie et les pixels hors des zones du panorama et des deux voitures sur [900 images par mode](../docs/neo/arcade.log). Il requiert deux dossiers de construction contenant les sorties arcade du même pilote de test.
+Le témoin provient de la 0.8.9, où les quatre conditions de course nocturne dans cart.rs sont remplacées par faux. Il reçoit la même séquence de commandes. Le test aim décode séparément les adresses de tuiles des voitures Arcade et des faisceaux dans la page affichée. Les neuf poses ont été observées pour chaque joueur. Le [contrôle de jour](compare.py) compare les entrées, la télémétrie et les pixels hors des zones du panorama et des deux voitures sur [900 images par mode](../docs/neo/arcade.log). Il requiert deux dossiers de construction contenant les sorties arcade du même pilote de test.
 
 Les [reliefs](../src/ridges.rs) sont des panoramas périodiques de 960 × 32 pixels. Les crêtes lointaines, les versants, les plateaux, les neiges et les premiers plans sont générés par circuit. Chaque rangée de tuiles utilise quinze couleurs opaques et une entrée transparente. Un test Rust vérifie que les trente couleurs sont distinctes et utilisées après conversion sur cinq bits par canal. Le mode de comparaison Amiga reste accessible sous Windows.
 
@@ -52,8 +58,8 @@ Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.s
 
 ## Organisation
 
-- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M et V1 restent muets. Les graphismes occupent 30 116 736 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
-- [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 437 poses comprennent 1 428 vues du trafic et de la poursuite, ainsi que 9 vues Arcade. Le découpage conserve 5 411 colonnes sur 10 059. La déduplication ramène les 30 177 tuiles initiales à 10 346. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
+- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M et V1 restent muets. Les graphismes occupent 30 132 480 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
+- [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 446 poses comprennent 1 428 vues du trafic et de la poursuite, ainsi que 18 vues Arcade. Le découpage conserve 5 456 colonnes sur 10 122. La déduplication ramène les 30 366 tuiles initiales à 10 469. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
 - Les circuits conservent 256 échantillons physiques et utilisent 1 024 positions de caméra par tour. La projection de route en Rust combine 23 courbures par symétrie, 17 positions latérales avec défilement au pixel et 8 phases de marquage obtenues avec 4 motifs et 2 palettes. L’horizon nominal passe de la ligne 96 sur 224 en solo à la ligne 68 sur 112 en duo.
 - Le ciel dessiné par le moteur graphique et les silhouettes de montagnes sont deux plans distincts. La fonction de parallaxe de la bibliothèque ir68_portal, exposée dans ir68_2d, calcule à la construction le décalage sur 320 pixels pour un panorama de 960 pixels. La fermeture du tour est répartie sur les 1 024 échantillons.
 - Les deux pages de 188 colonnes réservent chacune 94 colonnes par vue en duo. Les chaînes de colonnes du ciel et du relief restent en place entre les images. Les numéros de tuiles sont réécrits quand leur sélection change. Les motifs de route sont générés en Rust. Les tracés conservent leurs données de référence. Toutes les vues arrière de la cartouche dérivent des rendus du modèle 3D.
@@ -85,7 +91,7 @@ La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle 
 Pour encoder le fichier brut de démonstration à la cadence du MVS, utiliser FFmpeg avec libx264.
 
 ~~~bash
-ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.9-Neo-Geo.mp4
+ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.10-Neo-Geo.mp4
 ~~~
 
 Les crédits des graphismes figurent dans [Sketchfab.md](../docs/Sketchfab.md) et sur la [page d’accueil](../README.md).

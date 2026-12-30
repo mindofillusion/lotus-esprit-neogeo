@@ -1,4 +1,4 @@
-// Bake indexed pixel art from the 191 Sketchfab renders. See docs/Sketchfab.md.
+// Bake indexed pixel art from the 200 Sketchfab renders. See docs/Sketchfab.md.
 const fs=require('node:fs'),path=require('node:path')
 const {PNG}=require('pngjs')
 const root=path.join(__dirname,'..')
@@ -172,15 +172,21 @@ function writeBank(file,poses){
 // Match the reference bounding boxes and the rear panel centre at each
 // steering step. Read only the original dimensions, never the source pixels.
 const plan=require('../art/plan.json').find(p=>p.id==='classic')
-const pitch=plan.pitch[0]
-const arcade=plan.angles.map((angle,i)=>{
- const {data,box}=capture(plan.id+pitch+'p'+i+'.png')
- const offset=cars.readUInt32BE(i*4)
- const width=cars.readUInt16BE(offset)
- if(cars.readUInt16BE(offset+2)!==sizes[0][1])throw Error('Unexpected Arcade height')
- return render(data,box,(90-angle)/2,true,0,{pitch,width})
-})
-if(arcade.length!==9||unique.size!==191)throw Error('Missing or duplicate Arcade pose')
+// Check each elevation independently. The 3-degree straight pose is
+// also captured by the standard traffic series.
+const arcade=[]
+for(const pitch of [9,3]){
+ if(!plan.pitch.includes(pitch))throw Error('Missing Arcade elevation')
+ unique.clear()
+ arcade.push(...plan.angles.map((angle,i)=>{
+  const {data,box}=capture(plan.id+pitch+'p'+i+'.png')
+  const offset=cars.readUInt32BE(i*4)
+  const width=cars.readUInt16BE(offset)
+  if(cars.readUInt16BE(offset+2)!==sizes[0][1])throw Error('Unexpected Arcade height')
+  return render(data,box,(90-angle)/2,pitch>3,0,{pitch,width})
+ }))
+ if(unique.size!==9||plan.angles.length!==9)throw Error('Missing or duplicate Arcade pose')
+}
 writeBank('rear.idx',frames)
 writeBank('arcade.idx',arcade)
 fs.writeFileSync(path.join(root,'data/axles.rs'),'[\n'+axles.map(a=>'    ['+a.join(', ')+'],').join('\n')+'\n]\n')
