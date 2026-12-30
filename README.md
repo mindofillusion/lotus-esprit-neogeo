@@ -1,6 +1,6 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Version 0.6.1 · Windows x64 · Rust et IR68**
+**Version 0.7.0 · Windows x64 · Rust et IR68**
 
 Cette réécriture reprend les circuits et le rendu de la version Amiga avec une présentation Arcade. La course utilise tout le cadre de 320 × 224 pixels en solo et deux vues de 320 × 112 à deux. La grille compte vingt voitures. F3 active Horizon + avec une distance de vue accrue et des groupes de décors supplémentaires.
 
@@ -8,19 +8,41 @@ Le programme Windows est jouable et muet. Le dépôt fournit aussi 18 routines e
 
 ## Jouer sous Windows
 
-[Télécharger le jeu pour Windows x64](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.6.1/Lotus-the-tribute.exe) · [Paquet complet avec sources et comparateur](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.6.1/Lotus-the-tribute-0.6.1.zip)
+[Jeu Windows](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Lotus-the-tribute.exe) · [Archive complète avec sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Lotus-the-tribute-0.7.0.zip) · [Télécharger le comparatif interactif](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Avant-Apres.html)
 
-Lancer **Lotus-the-tribute.exe**. Les données de course et les quatre écrans Arcade sont intégrés. Aucune disquette ni installation de Rust n’est nécessaire pour jouer.
+Lancer **windows/Lotus-the-tribute.exe**. Les données de course et les quatre écrans Arcade sont intégrés. Aucune disquette ni installation de Rust n’est nécessaire pour jouer.
 
-![Accueil Arcade avec la signature the tribute](Accueil.png) ![Course en solo](Course.png)
+![Départ du circuit 01](Course.png) ![Course en duo](Duo.png)
 
 ## Évolution des graphismes
 
-**Les graphismes d’origine de la version Amiga seront progressivement remplacés par des versions améliorées dans un futur proche.** La version 0.6.1 utilise encore les dessins d’origine pour les voitures, les instruments et les décors. Le mode **Horizon +** (F3) étend déjà la distance de vue et enrichit les bords de piste en réutilisant ces éléments.
+La version 0.7.0 active le rendu Tribute au lancement. Les silhouettes et les masques de la disquette servent de base aux nouvelles carrosseries. Les reflets du vitrage, les feux segmentés, les livrées et les détails de la face arrière sont calculés dans [art.rs](src/art.rs). La palette reste limitée à quatre bits par composante pour les dessins en course. Les instruments conservent leur aspect Amiga.
 
-| Vue de référence | Horizon + au même endroit |
-| --- | --- |
-| ![Virage en vue de référence](Virage.png) | ![Décors supplémentaires dans le même virage](Horizon.png) |
+Les panoramas combinent les reliefs d’origine avec des silhouettes lointaines supplémentaires, des nuages, un soleil ou des étoiles. Les nouvelles miniatures dessinées sur une grille de 24 colonnes représentent des palmiers, des sapins, des cactus et des rochers. Elles suivent la perspective des panneaux et le même masquage par les crêtes.
+
+**F4** alterne entre les deux styles. **F3** modifie indépendamment la distance de vue. Pour comparer à l’arrêt, appuyer sur P en course ou utiliser le parcours libre F2. Le comparateur Avant-Apres.html contient 74 positions et 10 vues de course. Les 74 positions sont également disponibles avec Horizon +. Les paires montrent à gauche la 0.6.1 et à droite la 0.7.0.
+
+## Avant et après
+
+**À gauche, la 0.6.1. À droite, la 0.7.0.** Chaque paire conserve la même caméra, les mêmes positions de voitures et le même braquage.
+
+### Circuit 01 · Départ en peloton
+
+![Nouvelles livrées et sapins en bord de piste](Duel-racefalse180.png)
+
+### Circuit 02 · Virage du désert
+
+![Nouveaux reflets sur la voiture et végétation du désert](Duel-1-480.png)
+
+### Circuit 04 · Dépassement au couchant
+
+![Palmiers, nuages et carrosseries au couchant](Duel-3-360.png)
+
+### Circuit 25 · Course de nuit
+
+![Feux arrière, ciel étoilé et relief nocturne](Duel-24-480.png)
+
+Pour examiner les détails à ton rythme, télécharge Avant-Apres.html et ouvre-le dans ton navigateur. Le volet coulissant superpose les deux rendus. Les 164 vues de contrôle ont été vérifiées pixel par pixel avec le moteur de la 0.6.1.
 
 ## Compiler sous Windows
 
@@ -44,7 +66,8 @@ Appuyer deux fois sur Entrée pour lancer une course. Pour jouer à deux, choisi
 | Pilote 2, rapports manuels | ZQSD, R et T |
 | Pause, abandon | P, Échap |
 | Parcours libre depuis l’accueil | F2, haut et bas pour le circuit, gauche et droite pour avancer ou reculer |
-| Vue de référence ou Horizon + | F3 |
+| Portée normale ou Horizon + | F3 |
+| Rendu Amiga ou Tribute | F4 |
 
 ## Code et validation
 
@@ -52,7 +75,7 @@ Appuyer deux fois sur Entrée pour lancer une course. Pour jouer à deux, choisi
 - [Extraction locale](extract.rs), [bibliothèque video68](vendor/video68/README.md) et [exports IR68](ir68/README.md).
 - [Mesures, protocole, limites et crédits](docs/validation.md), [résultats par image](mesures/images.csv) et [relief des circuits](Relief.csv).
 
-Sur le circuit 02, 200 des 314 vues natives sont entièrement identiques aux captures de référence. Le banc rejoue les coordonnées Amiga et les données des instruments. Il ne valide ni le comportement autonome des adversaires ni les modes étendus.
+En mode Amiga, sur le circuit 02, 200 des 314 vues natives sont entièrement identiques aux captures de référence. Le banc rejoue les coordonnées Amiga et les données des instruments. Il ne valide ni le comportement autonome des adversaires ni les modes étendus.
 
 Avec Python 3.9 ou plus récent, la première commande vérifie les tableaux publiés sans ressources du jeu. Après la construction, les suivantes comparent les empreintes des rendus locaux avec celles de la version 0.6.1.
 

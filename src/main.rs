@@ -75,15 +75,20 @@ fn main() {
     .unwrap();
     w.set_target_fps(50);
     let mut v = Canvas::new();
+    v.tribute = true;
     let mut panel = Panel::default();
     let mut race: Option<Race> = None;
     let mut paused = false;
     let mut survey: Option<Survey> = None;
     while w.is_open() {
-        if w.is_key_pressed(K::F3, KeyRepeat::No) {
-            v.2 = !v.2;
-            let mode = if v.2 { "Horizon +" } else { "Amiga" };
-            w.set_title(&format!("{TITLE}   /   {mode}   /   F3"));
+        let horizon = w.is_key_pressed(K::F3, KeyRepeat::No);
+        let artwork = w.is_key_pressed(K::F4, KeyRepeat::No);
+        if horizon || artwork {
+            v.extended ^= horizon;
+            v.tribute ^= artwork;
+            let mode = if v.tribute { "Tribute" } else { "Amiga" };
+            let extra = if v.extended { " + Horizon" } else { "" };
+            w.set_title(&format!("{TITLE}   /   {mode}{extra}"));
         }
         let tap = |k| w.is_key_pressed(k, KeyRepeat::No);
         if let Some(view) = &mut survey {
@@ -142,7 +147,7 @@ fn main() {
             }
             v.menu(&panel)
         }
-        if w.update_with_buffer(&v.0, 320, 224).is_err() {
+        if w.update_with_buffer(&v.pixels, 320, 224).is_err() {
             break;
         }
     }
@@ -173,13 +178,13 @@ mod tests {
                     }; 2],
                 );
                 if frame % 25 == 0 || r.done {
-                    v.0.fill(0xdeadbeef);
+                    v.pixels.fill(0xdeadbeef);
                     v.race(&r);
-                    assert!(!v.0.contains(&0xdeadbeef));
+                    assert!(!v.pixels.contains(&0xdeadbeef));
                     if !two && frame == 500 {
                         if let Ok(path) = std::env::var("PREVIEW") {
                             let mut bytes = b"P6\n320 224\n255\n".to_vec();
-                            for x in &v.0 {
+                            for x in &v.pixels {
                                 bytes.extend_from_slice(&x.to_be_bytes()[1..])
                             }
                             std::fs::write(path, bytes).unwrap()

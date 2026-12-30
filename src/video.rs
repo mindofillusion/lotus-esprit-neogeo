@@ -1,3 +1,5 @@
+#[path = "art.rs"]
+mod art;
 #[path = "colors.rs"]
 mod colors;
 fn long(b: &[u8], p: usize) -> usize {
@@ -16,7 +18,12 @@ pub const ICE: u32 = 0xfff4da;
 pub const SUN: u32 = 0xffbc47;
 const INK: u32 = 0x111531;
 const CYAN: u32 = 0x59efdf;
-pub struct Canvas(pub Vec<u32>, i32, pub bool);
+pub struct Canvas {
+    pub pixels: Vec<u32>,
+    clip: i32,
+    pub extended: bool,
+    pub tribute: bool,
+}
 struct Instruments {
     mph: usize,
     revs: usize,
@@ -55,7 +62,12 @@ fn car_image(stage: usize, pose: usize) -> usize {
 }
 impl Canvas {
     pub fn new() -> Self {
-        Self(vec![0; 320 * 224], 224, false)
+        Self {
+            pixels: vec![0; 320 * 224],
+            clip: 224,
+            extended: false,
+            tribute: false,
+        }
     }
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
         let l = x.clamp(0, 320) as usize;
@@ -65,7 +77,7 @@ impl Canvas {
         }
         for j in y.max(0)..(y + h).min(224) {
             let k = j as usize * 320;
-            self.0[k + l..k + r].fill(c)
+            self.pixels[k + l..k + r].fill(c)
         }
     }
     fn text(&mut self, x: i32, y: i32, s: &str, k: i32, c: u32) {
@@ -92,7 +104,7 @@ impl Canvas {
             if alpha == 0 {
                 continue;
             }
-            let dst = &mut self.0[(95 + i / 112) * 320 + 138 + i % 112];
+            let dst = &mut self.pixels[(95 + i / 112) * 320 + 138 + i % 112];
             let blend = |src: u8, shift: u32| {
                 (src as u32 * alpha + ((*dst >> shift) & 255) * (255 - alpha) + 127) / 255
             };
@@ -104,15 +116,74 @@ impl Canvas {
         for y in 0..224 {
             for x in 0..320 {
                 let p = 3 * (y * 320 * scale + x) * scale;
-                self.0[y * 320 + x] = u32::from_be_bytes([0, raw[p], raw[p + 1], raw[p + 2]])
+                self.pixels[y * 320 + x] = u32::from_be_bytes([0, raw[p], raw[p + 1], raw[p + 2]])
             }
         }
     }
     fn sprite(&mut self, b: &[u8], idx: usize, cx: i32, bottom: i32, top: i32, pal: &[usize; 16]) {
+        self.paint_sprite(b, idx, cx, bottom, top, pal, None)
+    }
+    fn shadow(&mut self, cx: i32, bottom: i32, w: i32, top: i32) {
+        let half = (w / 2).max(1);
+        let height = (w / 16).clamp(1, 5);
+        for j in 0..height {
+            let y = bottom - 1 - j;
+            if y >= self.clip || y < top {
+                continue;
+            }
+            let radius = half - j * 2;
+            for x in (cx - radius).max(0)..(cx + radius).min(320) {
+                let dst = &mut self.pixels[(y * 320 + x) as usize];
+                *dst = (*dst & 0xe0e0e0) >> 1;
+            }
+        }
+    }
+    fn prop(&mut self, theme: usize, seed: i32, cx: i32, bottom: i32, w: i32, top: i32) {
+        let (shape, pal) = art::prop(theme, seed);
+        let h = w * shape.len() as i32 / 24;
+        if w < 4 || cx + w / 2 < 0 || cx - w / 2 >= 320 || bottom - h >= self.clip {
+            return;
+        }
+        self.shadow(cx + w / 5, bottom, w, top);
+        for y in (bottom - h).max(top)..bottom.min(self.clip) {
+            let row = shape[((y - bottom + h) * shape.len() as i32 / h) as usize].as_bytes();
+            for x in 0..w {
+                let col = cx + x - w / 2;
+                if !(0..320).contains(&col) {
+                    continue;
+                }
+                let at = (x * 24 / w) as usize;
+                let k = match row[if seed % 2 == 0 { at } else { 23 - at }] {
+                    b'L' => 0,
+                    b'g' => 1,
+                    b'G' => 2,
+                    b'd' => 3,
+                    b'r' => 4,
+                    b'R' => 5,
+                    b'D' => 6,
+                    _ => continue,
+                };
+                self.pixels[(y * 320 + col) as usize] = pal[k];
+            }
+        }
+    }
+    fn paint_sprite(
+        &mut self,
+        b: &[u8],
+        idx: usize,
+        cx: i32,
+        bottom: i32,
+        top: i32,
+        pal: &[usize; 16],
+        paint: Option<usize>,
+    ) {
         let start = long(b, idx * 4);
         let a = &b[start..];
         let w = word(a, 0);
         let h = word(a, 2);
+        if self.tribute && paint.is_some() && w >= 12 {
+            self.shadow(cx + 1, bottom + 1, w as i32 + 8, top);
+        }
         let n = word(a, 4);
         let plane = word(a, 6);
         let stride = w.div_ceil(16) * 2;
@@ -124,7 +195,7 @@ impl Canvas {
         );
         for j in 0..h {
             let y = bottom - h as i32 + j as i32;
-            if y < top || y >= self.1 {
+            if y < top || y >= self.clip {
                 continue;
             }
             for x in 0..w {
@@ -143,7 +214,12 @@ impl Canvas {
                         k |= 1 << bit
                     }
                 }
-                self.0[y as usize * 320 + col as usize] = rgb(pal[k]);
+                self.pixels[y as usize * 320 + col as usize] =
+                    rgb(if let Some(paint) = paint.filter(|_| self.tribute) {
+                        art::car(k, x, j, w, h, idx, paint)
+                    } else {
+                        pal[k]
+                    });
             }
         }
     }
@@ -159,7 +235,7 @@ impl Canvas {
         let pal = [0, 0, 0xfff, 0x0ce, 0x0a0, 0xcc0, 0xc00, 0x0aa];
         let mut pix = |x: usize, t: usize, k: usize| {
             if k != 0 && x < 42 {
-                self.0[(y as usize + t) * 320 + 278 + x] = rgb(pal[k])
+                self.pixels[(y as usize + t) * 320 + 278 + x] = rgb(pal[k])
             }
         };
         for j in 0..92 {
@@ -249,7 +325,7 @@ impl Canvas {
             colors(2),
             0,
         ];
-        let map = Road::project(r.course, seg, phase, lateral, h - 16, self.2);
+        let map = Road::project(r.course, seg, phase, lateral, h - 16, self.extended);
         let hor = 8 + map.horizon;
         let sky_pitch = sample.map_or(map.pitch, |d| {
             Road::incline(r.course, word(d, 12), word(d, 14) as i32)
@@ -260,6 +336,7 @@ impl Canvas {
         self.rect(0, y, 320, h, 0);
         let base = h - 9;
 
+        let landscape = art::Landscape::new(word(a, 2), r.course);
         let mountains = bank(96 + word(a, 2));
         let turn = |k: usize| a[164 + 12 * k] as i8 as i32;
         let heading = -32 * (0..seg).map(turn).sum::<i32>() - ((turn(seg) * 2 * phase) >> 8);
@@ -272,11 +349,21 @@ impl Canvas {
                     .clamp(0, 15) as usize,
             ));
             let row = ((y + j) * 320) as usize;
-            self.0[row..row + 320].fill(sky);
+            self.pixels[row..row + 320].fill(sky);
             let my = j - 8 - ((mountain_top + 32) * map.height / 96 - 32);
             if my >= 32 {
-                self.0[row..row + 320].fill(rgb(colors(3)));
+                self.pixels[row..row + 320].fill(rgb(if self.tribute {
+                    landscape.verge(3, colors(3))
+                } else {
+                    colors(3)
+                }));
                 continue;
+            }
+            if self.tribute {
+                for x in 0..320 {
+                    let u = (x as i32 + scroll).rem_euclid(960);
+                    self.pixels[row + x] = landscape.sky(u, (my - 31).max(j - hor - 12));
+                }
             }
             if my < 0 {
                 continue;
@@ -289,7 +376,11 @@ impl Canvas {
                     ix |= (((mountains[at + 3840 * b] >> (7 - u % 8)) & 1) as usize) << b
                 }
                 if ix < 7 {
-                    self.0[row + x] = rgb(high[ix])
+                    self.pixels[row + x] = if self.tribute {
+                        landscape.peak(ix, high[ix])
+                    } else {
+                        rgb(high[ix])
+                    }
                 }
             }
         }
@@ -332,6 +423,11 @@ impl Canvas {
             ) + 42;
             let limit = if pit_pattern { (5 * w + 1) / 2 } else { 2 * w };
             let row = ((y + 8 + t) * 320) as usize;
+            let ground = if self.tribute {
+                landscape.verge(band, colors(band))
+            } else {
+                colors(band)
+            };
             for px in 0..320 {
                 let k = px - x + w;
                 let color = if k >= 0 && k < limit {
@@ -344,19 +440,27 @@ impl Canvas {
                 } else {
                     0
                 };
-                self.0[row + px as usize] = rgb(colors(band + color))
+                self.pixels[row + px as usize] = rgb(
+                    if self.tribute && color == 0 && (k < 0 || k >= limit) && w >= 32 {
+                        landscape.fleck(ground, px - x, seg as i32 * 4096 + phase + depth, w)
+                    } else if color == 0 {
+                        ground
+                    } else {
+                        colors(band + color)
+                    },
+                )
             }
         }
 
         let position = seg as i32 * 4 + (phase >> 10);
-        let limit = if self.2 { 48 } else { 32 };
+        let limit = if self.extended { 48 } else { 32 };
         let density = video68::horizon::Horizon {
             smallest: 14,
             crowded: 20,
             retain: 4,
         };
         let flags = |idx: usize| scene_offset((idx / 4) as u16) as usize + 2 + idx % 4 * 2;
-        let extended = self.2;
+        let extended = self.extended;
         let event = |step: i32| {
             let idx = ((position + step) % stride) as usize;
             let p = flags(idx);
@@ -378,7 +482,7 @@ impl Canvas {
             }
             (k, a[p + 1] as i8 as i32, false)
         };
-        let load = if self.2 {
+        let load = if self.extended {
             (1..limit).filter(|&j| event(j).0 != 0).count() as u16
         } else {
             0
@@ -388,6 +492,17 @@ impl Canvas {
         let mut objects = Vec::with_capacity(68);
         for step in 1..limit {
             let (kind, side, extra) = event(step);
+            let seed = (position + step).rem_euclid(stride);
+            if self.tribute && kind == 0 && seed % 4 != 3 && step <= 16 {
+                let side = if seed % 2 == 0 { -1 } else { 1 };
+                objects.push((
+                    (horizon_column(step as u16) as i32 - (phase & 1023)) * 256 - 1,
+                    200,
+                    side * (21 + seed * 7 % 10),
+                    true,
+                    step,
+                ));
+            }
             if kind >= 128 {
                 objects.push((
                     (horizon_column(step as u16) as i32 - (phase & 1023)) * 256
@@ -438,7 +553,19 @@ impl Canvas {
             let anchor = |pos: i32| 140 + (((pos - lateral - offset) * fixed_width) >> 15);
             let x = anchor(0);
             let bottom = y + 8 + foot.min(map.height - 1);
-            self.1 = y + 8 + clip;
+            self.clip = y + 8 + clip;
+            if kind == 200 {
+                let seed = (position + step).rem_euclid(stride);
+                self.prop(
+                    landscape.theme,
+                    seed,
+                    anchor(side * 128),
+                    bottom,
+                    (fixed_width * (7 + seed % 5) / 320).min(110),
+                    y,
+                );
+                continue;
+            }
             if kind < GRID {
                 let st = word(road, car_stage_offset(z.min(127) as u16) as usize) as i16;
                 if st < 0 && !extended {
@@ -450,7 +577,15 @@ impl Canvas {
                 let angle =
                     ((((284 - sx) >> 2) + ((-map.direction(depth)) >> 2) + steer) >> 3).clamp(0, 8);
                 let idx = car_image(if st < 0 { 16 } else { st as usize }, angle as usize);
-                self.sprite(cars, idx + if other { 0 } else { 63 }, sx, bottom, y, &pal);
+                self.paint_sprite(
+                    cars,
+                    idx + if other { 0 } else { 63 },
+                    sx,
+                    bottom,
+                    y,
+                    &pal,
+                    Some(if other { 0 } else { 1 + (kind - 1) % 4 }),
+                );
                 continue;
             }
             let stage = word(road, sign_offset((depth / 256).min(127) as u16) as usize) as i16;
@@ -496,16 +631,25 @@ impl Canvas {
                 _ => bank(kind),
             };
             let col = anchor(side * 128);
-            self.sprite(b, stage.min(long(b, 0) / 4 - 1), col, bottom, y, &pal)
+            let frame = stage.min(long(b, 0) / 4 - 1);
+            let mut material = pal;
+            if self.tribute {
+                material = landscape.roadside(pal);
+                let width = word(b, long(b, frame * 4)) as i32;
+                if width > 8 {
+                    self.shadow(col + width / 6, bottom, width, y)
+                }
+            }
+            self.sprite(b, frame, col, bottom, y, &material)
         }
-        self.1 = 224;
+        self.clip = 224;
         let pose = ((36 + sample.map_or(c.steering * 8, |d| word(d, 2) as i16 as i32)) >> 3)
             .clamp(0, 8) as usize;
         let bottom = y + base;
         // The pit flag shares the low bit of the projected lateral offset.
         let player_x = 140 - i32::from(lines[map.height as usize - 1].pit);
         let left = player_x - word(cars, long(cars, pose * 4)) as i32 / 2;
-        self.sprite(cars, pose, player_x, bottom, y, &pal);
+        self.paint_sprite(cars, pose, player_x, bottom, y, &pal, Some(0));
         let parts = &bank(80)[7938..];
         let mut overlay = |k: usize, dx: i32, dy: i32| {
             let p = long(parts, k * 4);
@@ -642,7 +786,7 @@ impl Canvas {
         }
     }
     pub fn menu(&mut self, p: &Panel) {
-        self.0.fill(INK);
+        self.pixels.fill(INK);
         let s = p.setup();
         let page = p.page();
 
@@ -784,9 +928,9 @@ fn separate_views() {
     let r = Race::new(setup);
     for i in 0..2 {
         let mut v = Canvas::new();
-        v.0.fill(0xdeadbeef);
+        v.pixels.fill(0xdeadbeef);
         v.view(&r, i);
-        for (y, row) in v.0.chunks_exact(320).enumerate() {
+        for (y, row) in v.pixels.chunks_exact(320).enumerate() {
             assert!(row
                 .iter()
                 .all(|&pixel| (pixel == 0xdeadbeef) == (y / 112 != i)));
@@ -811,7 +955,10 @@ fn atlas() {
                     r.cars[0].steering = (j % 9) as i32 - 4;
                     r.cars[0].braking = true;
                     for extended in [false, true] {
-                        canvas.2 = extended;
+                        canvas.extended = extended;
+                        canvas.tribute = false;
+                        canvas.view(&r, 0);
+                        canvas.tribute = true;
                         canvas.view(&r, 0)
                     }
                 }
@@ -826,10 +973,19 @@ fn preview() {
         let mut p = Panel::default();
         let save = |v: &Canvas, name: &str| {
             let mut buf = b"P6\n320 224\n255\n".to_vec();
-            for pixel in &v.0 {
+            for pixel in &v.pixels {
                 buf.extend_from_slice(&pixel.to_be_bytes()[1..])
             }
             std::fs::write(format!("{dir}/{name}.ppm"), buf).unwrap()
+        };
+        let pair = |a: &[u32], b: &[u32], name: &str| {
+            let mut buf = b"P6\n648 224\n255\n".to_vec();
+            for (l, r) in a.chunks_exact(320).zip(b.chunks_exact(320)) {
+                for pixel in l.iter().chain(&[0x10121b; 8]).chain(r) {
+                    buf.extend_from_slice(&pixel.to_be_bytes()[1..])
+                }
+            }
+            std::fs::write(format!("{dir}/pair-{name}.ppm"), buf).unwrap();
         };
         for name in ["home", "options", "info", "credits"] {
             v.menu(&p);
@@ -842,6 +998,16 @@ fn preview() {
         }
         for (course, phase) in [
             (1, 687),
+            (3, 360),
+            (24, 480),
+            (15, 420),
+            (7, 900),
+            (8, 448),
+            (0, 640),
+            (4, 740),
+            (5, 496),
+            (2, 480),
+            (1, 430),
             (2, 1065),
             (12, 498),
             (18, 1883),
@@ -863,12 +1029,27 @@ fn preview() {
                 r.cars[j].distance = r.cars[0].distance + (j as i32 * 14 + 1) * LAP / count;
                 r.cars[j].x = lane_center((j % 3) as u16) as i32;
             }
+            if matches!(course, 3 | 24 | 15 | 7 | 8 | 0 | 4 | 5) || phase == 430 {
+                r.cars[0].steering = if course % 2 == 0 { 3 } else { -3 };
+                r.cars[2].distance = r.cars[0].distance + 2 * LAP / count;
+                r.cars[2].x = if course % 2 == 0 { -84 } else { 84 };
+            }
             v.race(&r);
             save(&v, &format!("c{course}-{phase}"));
-            v.2 = true;
+            let before = v.pixels.clone();
+            v.tribute = true;
+            v.race(&r);
+            save(&v, &format!("new{course}-{phase}"));
+            pair(&before, &v.pixels, &format!("{course}-{phase}"));
+            v.tribute = false;
+            v.extended = true;
             v.race(&r);
             save(&v, &format!("ext{course}-{phase}"));
-            v.2 = false;
+            v.tribute = true;
+            v.race(&r);
+            save(&v, &format!("plus{course}-{phase}"));
+            v.tribute = false;
+            v.extended = false;
             if course == 1 && phase == 800 {
                 r.setup.two = true;
                 r.cars[1].distance = (480 * LAP + 1855) / 1856;
@@ -890,7 +1071,13 @@ fn preview() {
                 );
                 if [0, 180, 270, 400, 550].contains(&j) {
                     v.race(&r);
-                    save(&v, &format!("race{duo}{j}"))
+                    save(&v, &format!("race{duo}{j}"));
+                    let before = v.pixels.clone();
+                    v.tribute = true;
+                    v.race(&r);
+                    save(&v, &format!("art{duo}{j}"));
+                    pair(&before, &v.pixels, &format!("race{duo}{j}"));
+                    v.tribute = false;
                 }
             }
         }
@@ -910,13 +1097,18 @@ fn ridge_masks_graphics() {
         if !(8..=24).contains(&cut) && cut < 39 {
             continue;
         }
-        canvas.0.fill(0xdeadbeef);
-        canvas.1 = clip + 8;
+        canvas.pixels.fill(0xdeadbeef);
+        canvas.clip = clip + 8;
         canvas.sprite(bank, 4, 140, foot + 8, 8, &[0xfff; 16]);
         let boundary = (clip as usize + 8) * 320;
-        assert!(canvas.0[boundary..].iter().all(|&x| x == 0xdeadbeef));
-        let visible = canvas.0[..boundary].iter().any(|&x| x != 0xdeadbeef);
+        assert!(canvas.pixels[boundary..].iter().all(|&x| x == 0xdeadbeef));
+        let visible = canvas.pixels[..boundary].iter().any(|&x| x != 0xdeadbeef);
         assert_eq!(visible, cut < 39);
+        canvas.tribute = true;
+        canvas.pixels.fill(0xdeadbeef);
+        canvas.paint_sprite(bank, 4, 140, foot + 8, 8, &[0xfff; 16], Some(0));
+        canvas.prop(2, 1, 80, foot + 8, 40, 8);
+        assert!(canvas.pixels[boundary..].iter().all(|&x| x == 0xdeadbeef));
         checks[visible as usize] = true;
     }
     assert_eq!(checks, [true, true]);
@@ -939,7 +1131,7 @@ fn verge_markings_continue_to_view_edge() {
         canvas.race(&r);
         for player in 0..r.players() {
             let end = if duo { 112 * (player + 1) } else { 224 };
-            let row = |i: usize| &canvas.0[320 * i..320 * i + 110];
+            let row = |i: usize| &canvas.pixels[320 * i..320 * i + 110];
             assert_ne!(row(end - 9), row(end - 1));
         }
     }
@@ -983,8 +1175,8 @@ fn same_passages() {
             car.time = 0;
         }
         for at in 320 * 8..320 * 104 {
-            let px = &canvas.0[at];
-            mask.push(u8::from(*px != background.0[at]));
+            let px = &canvas.pixels[at];
+            mask.push(u8::from(*px != background.pixels[at]));
             buf.extend_from_slice(&px.to_be_bytes()[1..]);
         }
     }
@@ -1019,7 +1211,7 @@ fn live_traffic_and_scenery() {
         );
     }
     v.race(&race);
-    let traffic = v.0.clone();
+    let traffic = v.pixels.clone();
     for c in &mut race.cars[1..] {
         c.time = 1;
     }
@@ -1030,11 +1222,11 @@ fn live_traffic_and_scenery() {
             .skip(10)
             .any(|(x, y)| x[..270] != y[..270])
     };
-    assert!(different(&traffic, &v.0));
+    assert!(different(&traffic, &v.pixels));
     race.cars[0].distance = 480 * LAP / 1856;
     v.race(&race);
-    let classic = v.0.clone();
-    v.2 = true;
+    let classic = v.pixels.clone();
+    v.extended = true;
     v.race(&race);
-    assert!(different(&classic, &v.0));
+    assert!(different(&classic, &v.pixels));
 }

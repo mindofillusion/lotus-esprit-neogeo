@@ -1,14 +1,27 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-Édition Arcade Rust 0.6.1. La signature « the tribute » est superposée au logo de l’accueil. Le jeu utilise le lettrage intégré dans data/tribute.rgba.
+Édition Arcade Rust 0.7.0. La signature « the tribute » est superposée au logo de l’accueil. Le jeu utilise le lettrage intégré dans data/tribute.rgba.
 
 ## Modes d’affichage
 
-La vue de référence est active au lancement. F3 bascule entre cette vue et Horizon +, y compris pendant une course ou dans le mode F2. La barre de titre indique le mode après bascule. Le rendu de référence utilise 128 profondeurs. Horizon + en utilise jusqu’à 192 et extrapole la perspective après le dernier échantillon de l’ADF. Cela augmente de 50 % la portée de calcul maximale. Les crêtes peuvent masquer les profondeurs supplémentaires. Les objets ajoutés sur les bas-côtés viennent des banques du circuit. Le filtre Horizon de video68, fourni dans vendor/video68 à partir du SDK IR68 23, limite les détails supplémentaires lorsque l’horizon est chargé.
+Le rendu Tribute est actif au lancement. F4 restaure les graphismes de référence. F3 bascule entre la portée normale et Horizon +, y compris pendant une course ou dans le mode F2. La barre de titre indique le mode après bascule. Le rendu de référence utilise 128 profondeurs. Horizon + en utilise jusqu’à 192 et extrapole la perspective après le dernier échantillon de l’ADF. Cela augmente de 50 % la portée de calcul maximale. Les crêtes peuvent masquer les profondeurs supplémentaires. Les objets ajoutés sur les bas-côtés viennent des banques du circuit. Le filtre Horizon de video68, fourni dans vendor/video68 à partir du SDK IR68 23, limite les détails supplémentaires lorsque l’horizon est chargé.
 
 F2 depuis l’accueil ouvre le parcours libre au circuit 02, position 0640. Maintenir droite ou gauche pour parcourir le relief. Utiliser haut et bas pour changer de circuit, virgule et point pour le pas à pas. F2 ou Échap ferme cette vue. Les huit dernières lignes de la route prolongent la perspective en solo et en duo.
 
-## Comparer les passages
+## Comparer les styles graphiques
+
+[Avant-Apres.html](../Avant-Apres.html) embarque les captures 320 × 224 des deux moteurs de rendu Rust. Le banc positionne la caméra et les véhicules une seule fois par paire. Les essais de course utilisent les mêmes commandes et les mêmes ticks. Les captures de gauche ont été vérifiées par comparaison binaire avec le moteur du commit 4224d0f recompilé avec les mêmes scénarios de test. Les 164 rendus de course utilisés à gauche sont identiques, y compris les 74 en portée étendue. Le décompte inclut 74 positions en portée normale et 10 instants de simulation. Le comparateur offre 84 choix de scène.
+
+Pour régénérer les captures dans un dossier existant, définir FRAMES et lancer la commande suivante à la racine.
+
+~~~powershell
+$env:FRAMES = (Resolve-Path dist).Path
+cargo test --release --locked preview
+~~~
+
+Les noms c et new associent les vues de portée normale. Les noms ext et plus concernent Horizon +. Les numéros de circuit dans ces noms commencent à zéro. Les fichiers pair contiennent les deux vues côte à côte. Le test atlas parcourt les 33 tracés dans les deux styles et les deux portées, en solo et en écran partagé.
+
+## Comparer les passages Amiga en mode classique
 
 Après téléchargement, ouvrir [Comparer.html](../Comparer.html) dans un navigateur. Les captures sont intégrées au fichier. Les résultats numériques figurent dans [images.csv](../mesures/images.csv). Les deux images sont à la résolution de référence de 320 × 96 pixels. Le curseur parcourt 314 paires et le volet inférieur montre les différences. La vue solo en 320 × 224 recalcule la perspective sur une surface plus haute. Ses pixels ne sont pas inclus dans le score.
 
@@ -46,7 +59,7 @@ Les voitures et leurs masques, les feux, les numéros, les instruments, les pano
 
 Le moteur exploite les données de virages et de décor des 32 circuits et de l’entraînement. Les longueurs restent normalisées. La gestion des pentes, les distances, le comportement des vingt pilotes, les règles de championnat, la cadence et les palettes dynamiques restent des adaptations. La consommation dépend de la distance et de l’accélérateur. Le carburant reste indicatif. Les arrêts aux stands, le son et la reproduction au pixel près ne sont pas validés. Le compteur Amiga indique des miles par heure. Le bandeau supérieur ajoute la vitesse en km/h.
 
-Les 27 tests Rust comprennent la simulation des 33 parcours, le rendu des deux formats sur les segments de chaque parcours et le contrôle de séparation des vues. Ils ne constituent pas une comparaison intégrale avec un Amiga. Le jeu Windows utilise un rendu logiciel. Le dossier ir68 contient les dix-huit fonctions exportées en assembleur 68000 et le contrat de registres. La ROM Neo Geo n’est pas encore liée ni testée sur matériel.
+Les 28 tests Rust comprennent la simulation des 33 parcours, le rendu des deux formats sur les segments de chaque parcours et le contrôle de séparation des vues. Ils ne constituent pas une comparaison intégrale avec un Amiga. Le jeu Windows utilise un rendu logiciel. Le dossier ir68 contient les dix-huit fonctions exportées en assembleur 68000 et le contrat de registres. La ROM Neo Geo n’est pas encore liée ni testée sur matériel.
 
 ## Construction
 
