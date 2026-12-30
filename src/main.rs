@@ -76,6 +76,7 @@ fn main() {
     w.set_target_fps(50);
     let mut v = Canvas::new();
     v.tribute = true;
+    v.views = [ViewMode::Chase; 2];
     let mut panel = Panel::default();
     let mut race: Option<Race> = None;
     let mut paused = false;
@@ -83,12 +84,23 @@ fn main() {
     while w.is_open() {
         let horizon = w.is_key_pressed(K::F3, KeyRepeat::No);
         let artwork = w.is_key_pressed(K::F4, KeyRepeat::No);
-        if horizon || artwork {
-            v.extended ^= horizon;
-            v.tribute ^= artwork;
+        let mut changed = horizon || artwork;
+        v.extended ^= horizon;
+        v.tribute ^= artwork;
+        for (i, key) in [K::F5, K::F6].into_iter().enumerate() {
+            if w.is_key_pressed(key, KeyRepeat::No) {
+                v.views[i] = v.views[i].next();
+                changed = true;
+            }
+        }
+        if changed {
             let mode = if v.tribute { "Tribute" } else { "Amiga" };
             let extra = if v.extended { " + Horizon" } else { "" };
-            w.set_title(&format!("{TITLE}   /   {mode}{extra}"));
+            w.set_title(&format!(
+                "{TITLE}   /   {mode}{extra}   /   J1 {}   J2 {}",
+                v.views[0].name(),
+                v.views[1].name()
+            ));
         }
         let tap = |k| w.is_key_pressed(k, KeyRepeat::No);
         if let Some(view) = &mut survey {

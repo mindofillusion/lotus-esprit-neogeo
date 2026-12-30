@@ -1,0 +1,21 @@
+# Lotus Esprit Turbo 1983
+
+Les sprites du joueur et des concurrents dérivent du [modèle de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les captures et leurs adaptations graphiques conservent cette attribution. La voiture de 1983 a des persiennes et un becquet intégré, différents de la Turbo SE plus récente.
+
+Le [visualiseur officiel](https://sketchfab.com/developers/viewer/functions) produit 182 PNG transparents de 864 × 336 pixels. La caméra décrit un arc de rayon 1380 autour de (0, 0, 50). Le champ vertical reste à 8,7° aux deux élévations de 3° et 12°. Les 122 images d’origine couvrent −60° à +60°. La série side ajoute 60 images entre 62° et 90° de chaque côté, pour les deux élévations. Le pas est de 2°. Les deux côtés sont rendus séparément.
+
+## Reproduction
+
+Les rendus bruts sont fournis dans art/sketchfab. Pour les refaire, lancer `py art/serve.py`, ouvrir l’adresse locale affichée et garder la page visible jusqu’au message finished dans le terminal. Arrêter ensuite le serveur avec Ctrl+C. Cette étape utilise le réseau et WebGL. Le rendu peut varier légèrement selon le GPU.
+
+## Conversion en pixel art
+
+À la racine du jeu, installer pngjs 7.0.0 avec Node.js puis exécuter `node tools/rear.cjs art/sketchfab`. Le jeu livré contient déjà la banque. Le script contrôle le cadrage, les dimensions et les doublons, lit les dimensions des 17 niveaux dans data/graphics.bin, puis réduit directement chaque rendu source à chaque taille. Il classe les matériaux, découpe la silhouette et redessine le bandeau des feux et le lettrage aux tailles lisibles.
+
+La banque data/rear.idx contient 5 103 sprites. Aux 3 094 sprites de référence s’ajoutent 2 009 tailles intermédiaires pour le trafic, de 6 à 54 pixels de haut par pas de 1 pixel, entre −40° et +40° par pas de 2°. Le fichier data/axles.rs donne les centres projetés des essieux en centièmes de pixel pour chaque angle de la caméra à 12°. Les deux fichiers sont produits par tools/rear.cjs. La table initiale donne les offsets sur 32 bits petit-boutistes, dans l’ordre élévation, angle, profondeur pour le premier groupe, puis angle et hauteur pour le second. Chaque image commence par six octets pour la largeur, la hauteur, puis les coordonnées des deux contacts arrière. Chaque pixel utilise ensuite un octet avec un indice de 0 à 15. Le zéro est transparent. Rust convertit les couleurs RVB sur 12 bits. Les indices 8 et 9 changent au freinage, les indices 10 à 15 dépendent de la livrée.
+
+La vue Poursuite partage la banque à 12° avec le trafic. Windows utilise neuf braquages du pilote et des orientations supplémentaires pour la projection des adversaires. La ROM convertit les poses nécessaires en tuiles 4 bits sur neuf niveaux de taille et 21 orientations. Les rendus source couvrent une plage plus large que les poses sélectionnées en course.
+
+## Galerie de contrôle
+
+Définir FRAMES sur un dossier existant, lancer `cargo test --release --locked driving_views` puis `node tools/views.cjs chemin_du_dossier`. Le script utilise pngjs. Les références du prototype visuel 0.8.0 figurent dans docs/080-*.png. La galerie montre les palettes, les neuf braquages et les vues des deux formats de jeu.

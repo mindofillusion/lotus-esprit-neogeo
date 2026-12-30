@@ -1,3 +1,10 @@
+#[path = "camera.rs"]
+mod camera;
+#[path = "passing.rs"]
+mod passing;
+#[path = "rear.rs"]
+mod rear;
+pub use camera::ViewMode;
 #[path = "art.rs"]
 mod art;
 #[path = "colors.rs"]
@@ -20,9 +27,12 @@ const INK: u32 = 0x111531;
 const CYAN: u32 = 0x59efdf;
 pub struct Canvas {
     pub pixels: Vec<u32>,
+    #[cfg(test)]
+    observations: Vec<passing::Observation>,
     clip: i32,
     pub extended: bool,
     pub tribute: bool,
+    pub views: [ViewMode; 2],
 }
 struct Instruments {
     mph: usize,
@@ -67,6 +77,9 @@ impl Canvas {
             clip: 224,
             extended: false,
             tribute: false,
+            views: [ViewMode::Classic; 2],
+            #[cfg(test)]
+            observations: Vec::new(),
         }
     }
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
@@ -296,6 +309,8 @@ impl Canvas {
 
         sample: Option<&[u8]>,
     ) {
+        #[cfg(test)]
+        self.observations.clear();
         let v = r.setup.view(i as u16).unwrap();
         let y = v.y as i32;
         let h = if sample.is_some() {
@@ -325,12 +340,15 @@ impl Canvas {
             colors(2),
             0,
         ];
-        let map = Road::project(r.course, seg, phase, lateral, h - 16, self.extended);
+        let mode = self.views[i];
+        let pan = mode.pan(c);
+        let mut map = Road::project(r.course, seg, phase, lateral, h - 16, self.extended);
+        map.camera(mode.rise());
         let hor = 8 + map.horizon;
         let sky_pitch = sample.map_or(map.pitch, |d| {
             Road::incline(r.course, word(d, 12), word(d, 14) as i32)
         });
-        let mountain_top = pitch_origin(map.pitch as i16) as i32 >> 1;
+        let mountain_top = (pitch_origin(map.pitch as i16) as i32 >> 1) + mode.rise() * 3 / 5;
         let mut lines = [Line::default(); 216];
         map.scan_arcade(&mut lines);
         self.rect(0, y, 320, h, 0);
@@ -340,7 +358,7 @@ impl Canvas {
         let mountains = bank(96 + word(a, 2));
         let turn = |k: usize| a[164 + 12 * k] as i8 as i32;
         let heading = -32 * (0..seg).map(turn).sum::<i32>() - ((turn(seg) * 2 * phase) >> 8);
-        let scroll = 1 + ((heading * 960) >> 12);
+        let scroll = 1 - pan + ((heading * 960) >> 12);
         let high = [0x222, 0x666, 0xccc, 0x040, colors(0), colors(1), colors(2)];
         for j in 0..hor {
             let native = (j - 8) * 96 / map.height;
@@ -429,7 +447,7 @@ impl Canvas {
                 colors(band)
             };
             for px in 0..320 {
-                let k = px - x + w;
+                let k = px - x - pan + w;
                 let color = if k >= 0 && k < limit {
                     let u = if w == source {
                         k
@@ -489,6 +507,13 @@ impl Canvas {
         };
 
         let cars = bank(110);
+        // Project the local car at zero depth and zero lateral separation
+        // using the same wheelbase and camera as the other drivers.
+        let local = if matches!(mode, ViewMode::Chase | ViewMode::High) {
+            passing::Traffic::project(&map, &lines, 0, 0, 0, mode)
+        } else {
+            None
+        };
         let mut objects = Vec::with_capacity(68);
         for step in 1..limit {
             let (kind, side, extra) = event(step);
@@ -523,7 +548,23 @@ impl Canvas {
                 let p = 20 + 6 * (j - 1);
                 (long(data, p) as i32, word(data, p + 4) as i16 as i32 * 8)
             } else {
-                let d = (q.distance - c.distance).rem_euclid(LAP);
+                let d = if mode == ViewMode::Classic {
+                    (q.distance - c.distance).rem_euclid(LAP)
+                } else {
+                    passing::gap(q.distance, c.distance)
+                };
+                if d < 0 {
+                    if d >= -1600 {
+                        objects.push((
+                            (d as i64 * stride as i64 * 262144 / LAP as i64) as i32,
+                            j,
+                            q.x * 2048 / 192,
+                            false,
+                            0,
+                        ));
+                    }
+                    continue;
+                }
                 (
                     (d as i64 * stride as i64 * 262144 / LAP as i64) as i32,
                     q.x * 2048 / 192,
@@ -535,6 +576,11 @@ impl Canvas {
         }
         objects.sort_unstable_by_key(|item| std::cmp::Reverse(*item));
         for (precise, kind, side, extra, step) in objects {
+            if precise < 0 && (kind >= GRID || sample.is_some()) {
+                continue;
+            }
+            let behind = (-precise).max(0);
+            let precise = precise.max(0);
             let depth = precise >> 8;
             let z = depth / 256;
             let smooth = if z < 64 { precise } else { z * 65536 };
@@ -550,7 +596,7 @@ impl Canvas {
             else {
                 continue;
             };
-            let anchor = |pos: i32| 140 + (((pos - lateral - offset) * fixed_width) >> 15);
+            let anchor = |pos: i32| 140 + pan + (((pos - lateral - offset) * fixed_width) >> 15);
             let x = anchor(0);
             let bottom = y + 8 + foot.min(map.height - 1);
             self.clip = y + 8 + clip;
@@ -572,6 +618,51 @@ impl Canvas {
                     continue;
                 }
                 let sx = anchor(side);
+                if mode != ViewMode::Classic {
+                    let q = r.cars[kind];
+                    let high = mode == ViewMode::High;
+                    let level = if st < 0 { 16 } else { st as usize };
+                    let Some(proj) = passing::Traffic::project(
+                        &map,
+                        &lines,
+                        side - lateral,
+                        smooth,
+                        behind,
+                        mode,
+                    ) else {
+                        continue;
+                    };
+                    let yaw = proj.yaw(q, kind < r.players());
+                    let pose = rear::Pose::traffic(yaw, level + high as usize, proj.height);
+                    if behind > 0 || clip >= foot {
+                        self.clip = y + h;
+                    }
+                    // A car in the player’s wake remains obscured below our bumper.
+                    // Preserve any visible flank instead of popping out at zero gap.
+                    if behind > 0
+                        && (side - lateral).abs() < 340
+                        && matches!(mode, ViewMode::Chase | ViewMode::High)
+                    {
+                        self.clip = y + 8 + local.as_ref().map_or(h - 17, |p| p.bottom);
+                    }
+                    #[cfg(test)]
+                    self.observations.push(proj.observe(
+                        kind,
+                        yaw,
+                        q.steering.abs() >= 2,
+                        self.clip - y,
+                    ));
+                    self.traffic(
+                        &pose,
+                        kind,
+                        q.braking,
+                        pan + proj.x,
+                        y + 8 + proj.bottom,
+                        y + 8,
+                        proj.height,
+                    );
+                    continue;
+                }
                 let other = kind < r.players();
                 let steer = if other { r.cars[kind].steering * 8 } else { 0 };
                 let angle =
@@ -643,37 +734,54 @@ impl Canvas {
             self.sprite(b, frame, col, bottom, y, &material)
         }
         self.clip = 224;
-        let pose = ((36 + sample.map_or(c.steering * 8, |d| word(d, 2) as i16 as i32)) >> 3)
-            .clamp(0, 8) as usize;
-        let bottom = y + base;
-        // The pit flag shares the low bit of the projected lateral offset.
-        let player_x = 140 - i32::from(lines[map.height as usize - 1].pit);
-        let left = player_x - word(cars, long(cars, pose * 4)) as i32 / 2;
-        self.paint_sprite(cars, pose, player_x, bottom, y, &pal, Some(0));
-        let parts = &bank(80)[7938..];
-        let mut overlay = |k: usize, dx: i32, dy: i32| {
-            let p = long(parts, k * 4);
-            self.sprite(
-                parts,
-                k,
-                left + dx + word(parts, p) as i32 / 2,
-                bottom - 39 + dy + word(parts, p + 2) as i32,
-                y,
-                &pal,
-            )
-        };
-        overlay(18 + i, [43, 39, 35, 32, 30, 30, 28, 27, 24][pose], 28);
-        if c.braking {
-            overlay(
-                [21, 21, 22, 22, 22, 22, 22, 21, 20][pose],
-                [24, 18, 12, 8, 5, 6, 5, 6, 6][pose],
-                20,
-            );
-            overlay(
-                [20, 21, 22, 22, 22, 22, 22, 21, 21][pose],
-                [63, 60, 57, 56, 54, 54, 50, 48, 44][pose],
-                20,
-            )
+        match mode {
+            ViewMode::Chase | ViewMode::High => {
+                self.clip = y + h;
+                self.chase(
+                    c,
+                    i,
+                    y,
+                    h,
+                    mode == ViewMode::High,
+                    local.as_ref().expect("camera origin is always visible"),
+                );
+                self.clip = 224;
+            }
+            ViewMode::Hood | ViewMode::Cabin => self.onboard(c, y, h, mode == ViewMode::Cabin),
+            ViewMode::Classic => {
+                let pose = ((36 + sample.map_or(c.steering * 8, |d| word(d, 2) as i16 as i32)) >> 3)
+                    .clamp(0, 8) as usize;
+                let bottom = y + base;
+                // The pit flag shares the low bit of the projected lateral offset.
+                let player_x = 140 - i32::from(lines[map.height as usize - 1].pit);
+                let left = player_x - word(cars, long(cars, pose * 4)) as i32 / 2;
+                self.paint_sprite(cars, pose, player_x, bottom, y, &pal, Some(0));
+                let parts = &bank(80)[7938..];
+                let mut overlay = |k: usize, dx: i32, dy: i32| {
+                    let p = long(parts, k * 4);
+                    self.sprite(
+                        parts,
+                        k,
+                        left + dx + word(parts, p) as i32 / 2,
+                        bottom - 39 + dy + word(parts, p + 2) as i32,
+                        y,
+                        &pal,
+                    )
+                };
+                overlay(18 + i, [43, 39, 35, 32, 30, 30, 28, 27, 24][pose], 28);
+                if c.braking {
+                    overlay(
+                        [21, 21, 22, 22, 22, 22, 22, 21, 20][pose],
+                        [24, 18, 12, 8, 5, 6, 5, 6, 6][pose],
+                        20,
+                    );
+                    overlay(
+                        [20, 21, 22, 22, 22, 22, 22, 21, 21][pose],
+                        [63, 60, 57, 56, 54, 54, 50, 48, 44][pose],
+                        20,
+                    )
+                }
+            }
         }
         let gauges = if let Some(d) = sample {
             Instruments::new(
@@ -908,12 +1016,13 @@ impl Canvas {
                     "ALT      X OU F / BAS",
                     "RAPPORTS   C V   /   R T",
                     "P   PAUSE     ECHAP   MENU",
-                    "DEUX TOURS PAR MANCHE",
+                    "F3 HORIZON   F4 GRAPHISMES",
+                    "F5 / F6   VUES J1 / J2",
                 ]
                 .iter()
                 .enumerate()
                 {
-                    self.center(65 + i as i32 * 18, l, 1, ICE)
+                    self.center(54 + i as i32 * 18, l, 1, ICE)
                 }
             }
         }
@@ -1230,3 +1339,172 @@ fn live_traffic_and_scenery() {
     v.race(&race);
     assert!(different(&classic, &v.pixels));
 }
+
+#[test]
+fn driving_views() {
+    let mut v = Canvas::new();
+    v.tribute = true;
+    let save = |v: &Canvas, name: &str| {
+        if let Ok(dir) = std::env::var("FRAMES") {
+            let mut buf = b"P6\n320 224\n255\n".to_vec();
+            for px in &v.pixels {
+                buf.extend_from_slice(&px.to_be_bytes()[1..])
+            }
+            std::fs::write(format!("{dir}/{name}.ppm"), buf).unwrap();
+        }
+    };
+    let mut r = Race::new(Panel::default().setup());
+    r.tick = 360;
+    r.course = 3;
+    let count = word(bank(3), 0) as i32 * 16;
+    for (j, c) in r.cars.iter_mut().enumerate() {
+        c.distance = 360 * LAP / count + j as i32 * 13 * LAP / count;
+        c.x = if j == 0 {
+            0
+        } else {
+            lane_center((j % 3) as u16) as i32
+        };
+        c.speed = 154;
+        c.gear = 4;
+    }
+    for mode in ViewMode::ALL {
+        v.views[0] = mode;
+        v.race(&r);
+        save(&v, &format!("view{}", mode as usize));
+    }
+    v.views[0] = ViewMode::Chase;
+    // Identical depth and lateral offsets across builds and cameras.
+    let original = r.cars;
+    let origin = r.cars[0].distance;
+    for (j, c) in r.cars.iter_mut().enumerate().skip(1) {
+        let (step, side) = match j {
+            1 => (9, -72),
+            2 => (13, 69),
+            3 => (22, 0),
+            4 => (33, -66),
+            5 => (42, 63),
+            _ => (55 + j as i32 * 7, (j as i32 % 3 - 1) * 62),
+        };
+        c.distance = origin + (step * LAP) / (count * 4);
+        c.x = side;
+    }
+    for m in ViewMode::ALL {
+        v.views[0] = m;
+        v.race(&r);
+        save(&v, &format!("pack{}", m as usize));
+    }
+    r.setup.two = true;
+    v.views = [ViewMode::Chase; 2];
+    v.race(&r);
+    save(&v, "twins");
+    r.setup.two = false;
+    r.cars = original;
+
+    v.views[0] = ViewMode::Chase;
+    // Show the actual 20 livery slots, in order, at the same native size.
+    v.pixels.fill(0x303040);
+    v.clip = 224;
+    let f = rear::Pose::traffic(0, 0, 39);
+    for driver in 0..GRID {
+        let x = 40 + 80 * (driver as i32 % 4);
+        let y = 42 + 44 * (driver as i32 / 4);
+        v.rear(&f, driver, false, x, y, 0);
+    }
+    save(&v, "colors");
+    for pose in -4..=4 {
+        r.cars[0].steering = pose;
+        v.race(&r);
+        save(&v, &format!("pose{}", pose + 4));
+    }
+    r.setup.two = true;
+    for m in ViewMode::ALL {
+        v.views = [m, m.next()];
+        v.race(&r);
+        save(&v, &format!("split{}", m as usize));
+        v.pixels.fill(0xdeadbeef);
+        v.view(&r, 1);
+        assert!(v.pixels[..112 * 320].iter().all(|&x| x == 0xdeadbeef));
+    }
+}
+#[test]
+fn camera_matrix() {
+    let mut v = Canvas::new();
+    let mut setup = Panel::default().setup();
+    for level in 0..4 {
+        setup.level = level;
+        for id in setup.courses() {
+            for duo in [false, true] {
+                setup.two = duo;
+                let mut r = Race::new(setup);
+                r.course = id;
+                r.tick = 350;
+                for (j, m) in ViewMode::ALL.into_iter().enumerate() {
+                    v.tribute = j % 2 == 0;
+                    v.extended = j % 2 == 1;
+                    v.views = [m, m.next()];
+                    for (i, c) in r.cars[..2].iter_mut().enumerate() {
+                        c.speed = 138;
+                        c.steering = if i == 0 { 4 } else { -4 };
+                        c.distance = (id as i32 * 1603 + j as i32 * 3581) % LAP;
+                    }
+                    v.pixels.fill(0xdeadbeef);
+                    v.race(&r);
+                    assert!(!v.pixels.contains(&0xdeadbeef));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "demo.rs"]
+mod demo;
+
+#[test]
+fn same_camera_and_shadow_for_every_driver() {
+    for h in [112, 224] {
+        let y = 224 - h;
+        for mode in [ViewMode::Chase, ViewMode::High] {
+            let high = mode == ViewMode::High;
+            let mut road = Road::new(0, 0, 0, h - 16);
+            road.camera(mode.rise());
+            let mut rows = [Line::default(); 216];
+            road.scan_arcade(&mut rows);
+            let p = passing::Traffic::project(&road, &rows, 0, 0, 0, mode).unwrap();
+            let rival = passing::Traffic::project(&road, &rows, -768, 0, 0, mode).unwrap();
+            assert_eq!(p.height, if high { 31 } else { 39 });
+            assert_eq!(p.height, rival.height);
+            assert!((p.bottom - rival.bottom).abs() <= 2);
+            let mut player = Canvas::new();
+            let mut expected = Canvas::new();
+            for driver in 0..=1 {
+                for steer in -4..=4 {
+                    let mut c = Car::default();
+                    c.steering = steer;
+                    c.braking = steer % 2 == 0;
+                    player.pixels.fill(0x567890);
+                    expected.pixels.fill(0x567890);
+                    player.chase(c, driver, y, h, high, &p);
+                    // Independent reference from the 12 degree bank.
+                    let pose = rear::Pose::new(steer * 2, true, high as usize);
+                    expected.traffic(
+                        &pose,
+                        driver,
+                        c.braking,
+                        p.x,
+                        y + 8 + p.bottom,
+                        y + 8,
+                        p.height,
+                    );
+                    assert!(
+                        player.pixels == expected.pixels,
+                        "{mode:?} driver={driver} steering={steer} h={h}"
+                    );
+                }
+            }
+        }
+    }
+}
+#[cfg(test)]
+#[path = "../neo/assets.rs"]
+mod cart_assets;

@@ -1,20 +1,61 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Version 0.7.0 · Windows x64 · Rust et IR68**
+**0.8.7 · Neo Geo et Windows x64 · Rust et IR68**
 
-Cette réécriture reprend les circuits et le rendu de la version Amiga avec une présentation Arcade. La course utilise tout le cadre de 320 × 224 pixels en solo et deux vues de 320 × 112 à deux. La grille compte vingt voitures. F3 active Horizon + avec une distance de vue accrue et des groupes de décors supplémentaires.
+[ROM Neo Geo .neo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute.neo) · [Vidéo de la ROM sous Geolith](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-0.8.7-Neo-Geo.mp4) · [Windows x64](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute.exe) · [Archive avec sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Lotus-the-tribute-0.8.7.zip) · [Empreintes SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/SHA256SUMS.txt)
 
-Le programme Windows est jouable et muet. Le dépôt fournit aussi 18 routines exportées pour Motorola 68000. La ROM Neo Geo reste à construire et à valider sur matériel.
+La première cartouche jouable du projet propose 33 circuits, 20 voitures, deux tours par course et cinq caméras. Le solo occupe les 320 × 224 pixels. À deux, chaque joueur dispose de 320 × 112 pixels et peut changer de vue indépendamment. Les deux versions sont muettes. La conduite reste en adhérence, sans drift ni frein à main.
+
+## Sur Neo Geo
+
+| Écran titre | Circuit 01 | Circuit 04 à deux |
+| --- | --- | --- |
+| ![Titre de la ROM](docs/neo/title.png) | ![Course en solo](docs/neo/race1.png) | ![Deux joueurs](docs/neo/duel4.png) |
+
+Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captures de la [galerie Windows](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Vues.html) montrent séparément le rendu logiciel.
+
+| Commande | Au menu | En course |
+| --- | --- | --- |
+| Gauche / droite | Choisir le circuit | Braquer |
+| A | Départ | Accélérer |
+| B | Un ou deux joueurs | Freiner |
+| C | Crédits | Changer la vue de son pilote |
+| D | Aide | Pause ou reprise pour le premier joueur |
+
+En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
+
+Les essais avec commandes programmées ont couvert les 33 courses en solo et le circuit 04 en duo jusqu’à l’arrivée. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
+
+### Différences entre les versions
+
+La cartouche utilise des tuiles préparées à partir des ressources de la version Rust. Le 68000 met à jour le trafic, les collisions, le braquage, le classement et les caméras. La route utilise des paliers de courbure, de pente et de position latérale. L’affichage limite le nombre de concurrents proches à cinq par vue, ou trois en vue embarquée. La vue Haute réduit la taille des voitures. Les instruments, les décors et l’organisation du menu sont adaptés à la console.
+
+Windows conserve la projection ligne par ligne, le championnat avec cumul des points, la boîte manuelle en option, le parcours libre, Horizon + et la comparaison des rendus Amiga et Tribute.
+
+## Voitures et caméras
+
+Les vues Poursuite et Haute emploient la même élévation de 12° pour le pilote et les concurrents. Vingt livrées distinguent les voitures. Les poses tiennent compte de la direction de la voie et du braquage. La force latérale suit désormais le sens des courbes à l’écran. Les vues Capot, Cockpit et Arcade complètent le choix.
+
+| Poursuite | Haute | Capot |
+| --- | --- | --- |
+| ![Poursuite](docs/neo/solo-chase.png) | ![Haute](docs/neo/solo-high.png) | ![Capot](docs/neo/solo-hood.png) |
+| **Cockpit** | **Arcade** | **Nuit** |
+| ![Cockpit](docs/neo/solo-cockpit.png) | ![Arcade](docs/neo/solo-retro.png) | ![Nuit](docs/neo/race25.png) |
+
+Les sprites dérivent du modèle [Lotus Esprit Turbo 1983 de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Conversion en pixel art, palettes, ombres et feux](docs/Sketchfab.md).
 
 ## Jouer sous Windows
 
-[Jeu Windows](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Lotus-the-tribute.exe) · [Archive complète avec sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Lotus-the-tribute-0.7.0.zip) · [Télécharger le comparatif interactif](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.7.0/Avant-Apres.html)
+Lancer **windows/Lotus-the-tribute.exe**. Le jeu contient ses ressources. F5 et F6 changent la caméra de chaque joueur. Télécharger [Vues.html](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Vues.html) pour feuilleter les neuf braquages et les vues solo et duo hors ligne.
 
-Lancer **windows/Lotus-the-tribute.exe**. Les données de course et les quatre écrans Arcade sont intégrés. Aucune disquette ni installation de Rust n’est nécessaire pour jouer.
+| Windows 0.8.0 | Windows 0.8.7 |
+| --- | --- |
+| ![Trafic avant](docs/080-pack0.png) | ![Trafic après](pack0.png) |
+| ![Duo avant](docs/080-twins.png) | ![Duo après](twins.png) |
 
-![Départ du circuit 01](Course.png) ![Course en duo](Duo.png)
+![Vingt livrées](colors.png)
 
-## Évolution des graphismes
+## Historique des graphismes Windows en 0.7.0
 
 La version 0.7.0 active le rendu Tribute au lancement. Les silhouettes et les masques de la disquette servent de base aux nouvelles carrosseries. Les reflets du vitrage, les feux segmentés, les livrées et les détails de la face arrière sont calculés dans [art.rs](src/art.rs). La palette reste limitée à quatre bits par composante pour les dessins en course. Les instruments conservent leur aspect Amiga.
 
@@ -55,7 +96,7 @@ Installer [Rust pour Windows](https://rustup.rs/) avec la cible x64 MSVC et les 
 
 Le premier lancement de Cargo télécharge les dépendances verrouillées. Pour compiler directement, utiliser `cargo build --release --locked`. Les menus Arcade sont activés par défaut. L’option Cargo `--no-default-features` permet de tester les menus dessinés en Rust. L’argument facultatif `-Adf` du script sert à réextraire la banque depuis une disquette compatible. Voir les [notes techniques](docs/validation.md).
 
-## Commandes
+## Commandes Windows
 
 Appuyer deux fois sur Entrée pour lancer une course. Pour jouer à deux, choisir Settings, modifier Players, revenir avec Échap puis choisir Play Game.
 
@@ -67,9 +108,10 @@ Appuyer deux fois sur Entrée pour lancer une course. Pour jouer à deux, choisi
 | Pause, abandon | P, Échap |
 | Parcours libre depuis l’accueil | F2, haut et bas pour le circuit, gauche et droite pour avancer ou reculer |
 | Portée normale ou Horizon + | F3 |
-| Rendu Amiga ou Tribute | F4 |
+| Rendu Amiga ou Tribute en vue Arcade | F4 |
+| Vues du joueur 1 et du joueur 2 | F5 et F6 |
 
-## Code et validation
+## Code et validation Windows
 
 - [Menus](src/lib.rs), [simulation et classement](src/race.rs), [projection de la route](src/projection.rs), [rendu](src/video.rs) et [fenêtre Windows](src/main.rs).
 - [Extraction locale](extract.rs), [bibliothèque video68](vendor/video68/README.md) et [exports IR68](ir68/README.md).

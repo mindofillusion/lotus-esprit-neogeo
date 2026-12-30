@@ -59,7 +59,7 @@ Les voitures et leurs masques, les feux, les numéros, les instruments, les pano
 
 Le moteur exploite les données de virages et de décor des 32 circuits et de l’entraînement. Les longueurs restent normalisées. La gestion des pentes, les distances, le comportement des vingt pilotes, les règles de championnat, la cadence et les palettes dynamiques restent des adaptations. La consommation dépend de la distance et de l’accélérateur. Le carburant reste indicatif. Les arrêts aux stands, le son et la reproduction au pixel près ne sont pas validés. Le compteur Amiga indique des miles par heure. Le bandeau supérieur ajoute la vitesse en km/h.
 
-Les 28 tests Rust comprennent la simulation des 33 parcours, le rendu des deux formats sur les segments de chaque parcours et le contrôle de séparation des vues. Ils ne constituent pas une comparaison intégrale avec un Amiga. Le jeu Windows utilise un rendu logiciel. Le dossier ir68 contient les dix-huit fonctions exportées en assembleur 68000 et le contrat de registres. La ROM Neo Geo n’est pas encore liée ni testée sur matériel.
+Les 38 tests Rust comprennent la simulation des 33 parcours, le rendu des deux formats sur les segments de chaque parcours et le contrôle de séparation des vues. Ils ne constituent pas une comparaison intégrale avec un Amiga. Le jeu Windows utilise un rendu logiciel. Le dossier ir68 contient les dix-huit fonctions exportées en assembleur 68000 et le contrat de registres. La [cartouche 0.8.7](../neo/README.md) possède son propre banc de contrôle sous Geolith.
 
 ## Construction
 

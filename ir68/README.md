@@ -1,5 +1,7 @@
 # Export pour Motorola 68000
 
+Pour construire la cartouche jouable, consulter [le guide Neo Geo](../neo/README.md).
+
 Le jeu Windows appelle les fonctions Rust. Le dossier contient les sorties de 18 fonctions isolées destinées au portage. Le fichier [abi.json](abi.json) indique les registres, les opérations et les budgets estimés. Les valeurs de cycles concernent ces routines seules.
 
 La version 0.6.1 ajoute car_stage_offset, qui calcule la position du mot de taille d’une voiture dans la banque de perspective. La profondeur d’entrée est comprise entre 0 et 127. La fonction points suit le classement à vingt pilotes.

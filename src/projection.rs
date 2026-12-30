@@ -140,6 +140,21 @@ impl Road {
         r.horizon = crest * height / 96;
         r
     }
+    /// Change the elevation without moving the contact line at the lower edge.
+    pub fn camera(&mut self, rise: i32) {
+        if rise == 0 {
+            return;
+        }
+        let mut crest = 96;
+        for knot in &mut self.knots[..self.count] {
+            let y = knot.y as i32;
+            let v = (y + rise * (96 - y) / 96).clamp(0, 96);
+            crest = crest.min(v);
+            knot.y = v as i16;
+            knot.crest = crest as i16;
+        }
+        self.horizon = crest * self.height / 96;
+    }
     fn line(&self, side: i32, width: i32, depth: i32) -> Line {
         let offset = side + self.lateral;
         Line {
@@ -184,6 +199,19 @@ impl Road {
                 lines[y as usize].pit = near.pit;
             }
         }
+    }
+    // Sub-row depth interpolation matches scan_extra's two endpoints.
+    pub fn car_row(&self, depth: i32) -> Option<f32> {
+        if depth < 0 {
+            return None;
+        }
+        let j = (depth >> 16) as usize;
+        if j >= self.count {
+            return None;
+        }
+        let row = |k: usize| (self.knots[k].y as i32 * self.height / 96) as f32;
+        let a = row(j);
+        Some(a + (row((j + 1).min(self.count - 1)) - a) * (depth & 65535) as f32 / 65536.)
     }
     pub fn direction(&self, depth: i32) -> i32 {
         self.knots[(depth / 256) as usize].dir as i32

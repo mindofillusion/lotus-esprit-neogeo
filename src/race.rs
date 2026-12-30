@@ -78,7 +78,8 @@ pub fn bend(course: u8, z: i32) -> i32 {
     let a = bank(course as usize);
     let (j, f) = segment(course, z);
     let k = |i: usize| a[scene_offset((i % word(a, 0)) as u16) as usize] as i8 as i32;
-    (k(j) * (LAP - f as i32) + k(j + 1) * f as i32) * 5 / LAP
+    // Track offsets are subtracted from screen X. Positive input turns right.
+    -(k(j) * (LAP - f as i32) + k(j + 1) * f as i32) * 5 / LAP
 }
 impl Race {
     pub fn new(setup: Setup) -> Self {
@@ -326,5 +327,28 @@ fn all_routes() {
             assert!(r.cars[1].time > 0);
             assert_eq!(r.next(), course + 1 < setup.courses().end)
         }
+    }
+}
+
+#[test]
+fn corner_sign_matches_projected_road() {
+    use crate::projection::{Line, Road};
+    for (course, z, direction) in [(0, 47500, 1), (3, 53200, -1)] {
+        let road = Road::new(course, z, 0, 208);
+        let mut rows = [Line::default(); 216];
+        road.scan_arcade(&mut rows);
+        let center = rows
+            .iter()
+            .filter(|l| l.width > 0)
+            .max_by_key(|l| l.width)
+            .unwrap()
+            .center;
+        let ahead = rows
+            .iter()
+            .filter(|l| l.width > 0)
+            .min_by_key(|l| (l.depth - 48).abs())
+            .unwrap();
+        assert_eq!((ahead.center - center).signum(), direction);
+        assert_eq!(bend(course, z).signum(), direction);
     }
 }
