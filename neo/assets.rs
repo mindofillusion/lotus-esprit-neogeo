@@ -122,23 +122,6 @@ fn export_neo() {
             }
         }
     }
-    a.mark("OLD");
-    for frame in 0..9 {
-        v.pixels.fill(0x1000000);
-        v.paint_sprite(
-            bank(110),
-            frame,
-            80,
-            80,
-            0,
-            &[
-                0, 0xc44, 0x222, 0x666, 0xccc, 0x040, 0x420, 0x660, 0x880, 0x333, 0xb00, 0x111,
-                0x777, 0xeee, 0x444, 0xff0,
-            ],
-            Some(0),
-        );
-        a.image(96, 48, &instruments, &rect(&v, 32, 32, 96, 48));
-    }
     for j in 0..40 {
         a.palette(j + 8, &rear::palette(j % 20, j >= 20));
     }
@@ -185,6 +168,23 @@ fn export_neo() {
         }
     }
 
+    // The classic view always uses the same elevation, also in split screen.
+    // The last tyre row is immediately above the anchor. For odd widths
+    // centre the middle pixel on x=0, just like the original projection.
+    a.mark("ARCADE");
+    for pose in 0..9 {
+        let p = rear::Pose::arcade(pose);
+        let width = p.w as usize;
+        let height = p.h as usize;
+        assert_eq!(width, [72, 70, 67, 67, 64, 67, 67, 70, 72][pose]);
+        assert_eq!(height, 39);
+        let mut tile = [0u8; 112 * 48];
+        for (y, row) in p.pixels.chunks_exact(width).enumerate() {
+            let at = (48 - height + y) * 112 + 56 - width / 2;
+            tile[at..at + width].copy_from_slice(row);
+        }
+        a.tiles(112, 48, &tile);
+    }
     a.mark("TREES");
     for (kind, (theme, seed)) in [(1, 1), (0, 1), (2, 1), (4, 1)].into_iter().enumerate() {
         let mut p = vec![0, 0x1c2010];
@@ -203,25 +203,17 @@ fn export_neo() {
         let data = bank(course as usize);
         let theme = word(data, 2);
         let scene = art::Landscape::new(theme, course);
-        let mountains = bank(96 + theme);
+        let mountains = ridges::Ridge::get(course, theme);
         let col = |k: usize| word(data, 4 + 2 * k);
-        let ramp = [0x222, 0x666, 0xccc, 0x040, col(0), col(1), col(2)];
         let sky = |x: i32, y: i32| scene.sky(x, y);
-        let mut p = vec![
-            0,
-            sky(5, -88),
-            sky(5, -67),
-            sky(5, -51),
-            sky(5, -33),
-            sky(5, -20),
-            sky(5, -6),
-            0xffe6a3,
-            0xfffede,
-        ];
-        for (j, &c) in ramp.iter().enumerate() {
-            p.push(scene.peak(j, c));
+        let mut p = vec![0];
+        for altitude in [-80, -70, -63, -56, -49, -43, -36, -29, -22, -16, -10, -4, 2] {
+            p.push(sky(5, altitude));
         }
+        p.extend([0xffe6a3, 0xfffede]);
         a.palette(52 + course as usize, &p);
+        a.palette(164 + course as usize, &mountains.colors[0]);
+        a.palette(197 + course as usize, &mountains.colors[1]);
 
         // One 320-pixel cloud cycle per 960-pixel ridge cycle.
         let mut skybox = Vec::new();
@@ -231,18 +223,13 @@ fn export_neo() {
             }
         }
         a.image(640, 112, &p, &skybox);
-        let mut ridge = Vec::new();
-        for y in 0..32 {
-            for x in 0..1280 {
-                let x = x % 960;
-                let off = (x / 320) * 1280 + y * 40 + (x % 320) / 8;
-                let mut k = 0;
-                for b in 0..3 {
-                    k |= ((mountains[off + b * 3840] >> (7 - x % 8)) & 1) << b;
-                }
-                ridge.push(if k == 7 { 0 } else { 9 + k });
-            }
+        let mut ridge = Vec::with_capacity(1280 * 32);
+        for row in mountains.ink.chunks_exact(960) {
+            ridge.extend_from_slice(row);
+            ridge.extend_from_slice(&row[..320]);
         }
+        // Both rows of a mountain column fit into the low tile bank.
+        assert!(a.c.len() / 128 + 160 < 65536 - 280);
         a.tiles(1280, 32, &ridge);
         let mut surface = vec![0];
         for k in 3..11 {
@@ -378,6 +365,85 @@ fn export_neo() {
             }
         }
     }
+    // The headlamp masks are baked for each steering step at each pitch.
+    // Keyed gaps in the mask let asphalt and painted lines show through.
+    a.mark("BEAMS");
+    a.palette(
+        231,
+        &[
+            0, 0x151b29, 0x1b2232, 0x202838, 0x293041, 0x323949, 0x394252, 0x464d57, 0x51575f,
+            0x5b6065, 0x666969, 0x737371, 0x818076, 0x918d7b, 0x9d987e, 0xada582,
+        ],
+    );
+    // The dashboard consumes 20 strips. Its narrower beam always leaves
+    // at least seven free columns for a full-width approaching rival.
+    for dashboard in [false, true] {
+        if dashboard {
+            a.mark("DASH_LIGHTS");
+        }
+        let width = if dashboard { 64 } else { 128 };
+        for split in [false, true] {
+            let h = if split { 32 } else { 96 };
+            for classic in [false, true] {
+                if dashboard && classic {
+                    continue;
+                }
+                for steering in -4..=4 {
+                    let mut beam = vec![0u8; width * h];
+                    for y in 0..h {
+                        let d = 14 + (y * 100 / h) as i32;
+                        let shift = art::light_axis(steering, classic, d)
+                            - art::light_axis(steering, classic, 64);
+                        for x in 0..width {
+                            let value = art::beam(
+                                (x as i32 - width as i32 / 2) * (128 / width as i32) - shift,
+                                d,
+                            );
+                            let spot = [0, 4, 1, 5, 6, 2, 7, 3, 1, 5, 0, 4, 7, 3, 6, 2]
+                                [(x & 3) + 4 * (y & 3)];
+                            if value > 0 && spot < 3 + (value / 4) {
+                                beam[y * width + x] = value.min(15) as u8;
+                            }
+                        }
+                    }
+                    a.tiles(width, h, &beam);
+                }
+            }
+        }
+    }
+    // Short, translucent-looking pools for nearby traffic. The empty
+    // texels preserve lane markings, and the cars are drawn on top.
+    a.mark("LIGHTS");
+    a.palette(230, &[0, 0x393e54, 0x626470, 0x827e70, 0xa89e7c]);
+    for split in [false, true] {
+        for step in 0..4 {
+            let width = 16 * (step + 2);
+            let mut pool = vec![0u8; width * 16];
+            let h = if split { 3 + step } else { 6 + step * 3 };
+            for y in 0..h {
+                for x in 0..width {
+                    let dx =
+                        (((2 * x + 1) as i32 - width as i32).abs() * 100 / width as i32 - 36).abs();
+                    let dy = ((2 * y + 1) as i32 - h as i32) * 100 / h as i32;
+                    let k = dx * dx * 2 + dy * dy;
+                    let check = (x ^ y) & 1;
+                    if k < 9000 && (check == 0 || k < 1700) && (k < 6200 || (x + y) % 4 == 0) {
+                        pool[(16 - h + y) * width + x] = if k < 570 {
+                            4
+                        } else if k < 1400 {
+                            3
+                        } else if k < 4250 {
+                            2
+                        } else {
+                            1
+                        };
+                    }
+                }
+            }
+            a.tiles(width, 16, &pool);
+        }
+    }
+
     assert!(a.c.len() <= 32 * 1024 * 1024);
     println!("C-ROM {} bytes", a.c.len());
     std::fs::write(out.join("c1.bin"), a.c).unwrap();

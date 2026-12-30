@@ -56,6 +56,90 @@ def active():
  return bool(C.c_uint16.from_address(d.vram()+0x10402).value)
 def bot(p,x):
  return 16|(4 if p[1]>x+7 else 8 if p[1]<x-7 else 0)
+def check_lamps():
+ # Decode the displayed player strip and the lamp strip independently.
+ # Comparing against LOTUS.cars here would be one back page too early.
+ def constant(file,key):
+  return int(Path('target/neo',file).read_text().split('const '+key+':u32=')[1].split(';')[0])
+ base=constant('tiles.rs','BEAMS')-constant('layout.rs','SAVED')
+ dashboard=constant('tiles.rs','DASH_LIGHTS')-constant('layout.rs','SAVED')
+ records=Path('target/neo/columns.bin').read_bytes()
+ seen=[set(),set()]
+ def word(at):
+  return C.c_uint16.from_address(d.vram()+at*2).value
+ def inspect():
+  for player in range(1+int(pair)):
+   page=(1 if active() else 189)+94*player
+   head=page+63
+   code=word(head*64)+((word(head*64+1)&0xf0)<<12)
+   cabin=code>=dashboard
+   if cabin:step,rem=divmod(code-dashboard-(216 if pair else 0),8 if pair else 24)
+   else:step,rem=divmod(code-base-(864 if pair else 0),16 if pair else 48)
+   assert rem==0 and 0<=step<18,(n,code,step)
+   x=word(0x8400+head)>>7
+   offset=([-16,-12,-8,-4,0,4,8,12,16]+[-27,-17,-10,-3,0,3,10,17,27])[step]
+   assert x==(128 if cabin else 96)+offset,(n,x,step)
+   if step<9:continue
+   first=64*(1428+step-9)
+   count=struct.unpack_from('>H',records,first)[0]
+   tiles=[struct.unpack_from('>H',records,first+6+8*i)[0] for i in range(count)]
+   actual=[word(64*i) for i in range(page+71,page+94)
+           if word(0x8200+i) and word(64*i+1)>>8 in (8+player,28+player)]
+   assert tiles==actual,(n,step,tiles,actual)
+   seen[player].add(step-9)
+ return seen,inspect
+
+if 'arcade' in sys.argv or 'night' in sys.argv:
+ # Record both releases with the same inputs, starting on the same grid.
+ pair='duo' in sys.argv
+ night='night' in sys.argv
+ if pair:press(32)
+ if night:
+  for _ in range(9):press(4)
+  assert state[1]==24
+ elif pair:
+  for _ in range(3):press(8)
+ press(16)
+ for _ in range(4):press(0x4040 if pair else 64)
+ assert me[4]==4 and (not pair or peer[4]==4)
+ label='duo' if pair else 'solo'
+ prefix='night-' if night else 'arcade-'
+ snap(prefix+label+'-grid')
+ go(130,0x1010 if pair else 16)
+ raw='target/neo/'+prefix+label
+ prev=active()
+ flips=0
+ seen=set()
+ if night and 'aim' in sys.argv:poses,inspect=check_lamps()
+ with open(raw+'.bgra','wb') as record,open(raw+'.txt','w') as traces:
+  for t in range(900):
+   a=bot(me,-44 if pair else -6)
+   b=bot(peer,44) if pair else 0
+   if 222<=t<240 or 603<=t<616:a=32
+   if pair and 310<=t<328:b=32
+   if 374<=t<388:a=24
+   if 388<=t<409:a=20
+   if night and pair:
+    if 374<=t<388:b=20
+    if 388<=t<409:b=24
+   if night and t in (464,465,466,642,643,644,755,756,757,830,831,832):
+    a|=64
+    if pair:b|=64
+   tick(a|b<<8)
+   current=active()
+   if prev!=current and night and 'aim' in sys.argv:inspect()
+   flips+=int(prev!=current)
+   prev=current
+   seen.add(me[3])
+   print(t,*state,*me,*peer,file=traces)
+   if t in (116,231,318,384,403,508,703,794,863):snap(prefix+label+'-'+str(t))
+  record=None
+ assert seen==set(range(-4,5)) and peak<=96,(seen,peak)
+ if night and 'aim' in sys.argv:
+  print('Verified Arcade lamp poses',poses)
+  assert all(len(p)==9 for p in poses[:1+int(pair)])
+ print(label,'flips',flips,'fps',round(flips*12000000/202752/900,3),'peak',peak,flush=True)
+ sys.exit(0)
 if 'capture' in sys.argv:
  with open('target/neo/demo.bgra','wb') as record:
   go(80)

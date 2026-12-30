@@ -1,4 +1,4 @@
-# Cartouche Lotus 0.8.8
+# Cartouche Lotus 0.8.9
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
 
@@ -6,14 +6,29 @@
 
 | Parcours automatisé | Retours verticaux mesurés | Changements de page | Images/s | Pic de colonnes par ligne |
 | --- | ---: | ---: | ---: | ---: |
-| [33 circuits en solo](../docs/neo/solo.log) | 57 893 | 48 898 | 49,99 | 73 |
-| [33 circuits en duo](../docs/neo/all2.log) | 61 575 | 52 009 | 49,99 | 94 |
+| [33 circuits en solo](../docs/neo/solo.log) | 57 893 | 48 898 | 49,99 | 52 |
+| [33 circuits en duo](../docs/neo/all2.log) | 61 575 | 51 986 | 49,97 | 73 |
 
 Le débit correspond aux changements de page SCB3 pendant les boucles de course, pondérés par leur durée. Il exclut les écrans de menu, la pause et la séquence de vérification des commandes. Le banc compte les pages présentées, y compris si le contenu est identique à l’arrêt. La cadence MVS émulée est de 12 000 000 / 202 752 Hz. L’horloge Pal de la bibliothèque ir68_3d déclenche 50 pas par seconde. Le moteur évite de redessiner quand aucun pas ni changement de caméra n’est dû.
 
-Les essais courts du circuit 01 couvrent la grille et les cinq caméras. Chacun atteint 1 521 présentations en 1 800 rafraîchissements, soit 50,01 images/s. Le banc relit les adresses de tuiles et les coordonnées horizontales des deux plans à chaque changement de page. Il contrôle le rapport de trois à un avec une tolérance d’un pixel du relief et vérifie que les vues des deux joueurs divergent en course.
+Les essais courts du circuit 01 couvrent la grille et les cinq caméras. Sur 1 800 rafraîchissements, le solo atteint 1 521 présentations, le duo 1 517 et le duo avec accélération immédiate 1 520. Le banc relit les adresses de tuiles et les coordonnées horizontales des deux plans à chaque changement de page. Il contrôle le rapport de trois à un avec une tolérance d’un pixel du relief et vérifie que les vues des deux joueurs divergent en course.
 
 [Essai solo](../docs/neo/fps1.txt) · [Essai duo](../docs/neo/fps2.txt) · [Départ accéléré à deux](../docs/neo/fps3.txt) · [Rapport des sprites](../docs/neo/cart.sprites.stats)
+
+## Phares et reliefs
+
+Le circuit 25 est le circuit nocturne. Le 68000 sélectionne à chaque image une empreinte calculée à la construction pour la pose du joueur. Les vues de poursuite utilisent un pas de 2°. En vue Arcade, les angles suivent les neuf rendus Sketchfab. L’empreinte s’élargit avec la distance et les pixels transparents laissent voir la chaussée. Il s’agit d’un effet en pixel art sans éclairage dynamique des objets.
+
+Le faisceau du pilote occupe huit colonnes. En vue Capot et Cockpit il en occupe quatre pour conserver sept colonnes libres devant le tableau de bord. Le jeu réutilise la même fonction d’orientation pour chaque concurrent et sa zone de lumière. L’affichage donne priorité aux voitures. Il montre au plus deux éclairages proches en solo et un par vue en duo. Les feux des concurrents sont omis en vue embarquée, en duo quand les cinq places de trafic sont occupées ou lorsque les colonnes manquent.
+
+| Circuit 25 · Deux séquences de 900 rafraîchissements | [Témoin sans phares](../docs/neo/unlit.log) | [Avec phares](../docs/neo/night.log) |
+| --- | ---: | ---: |
+| Solo | 760 images · 49,98 images/s | 760 images · 49,98 images/s |
+| Duo avec braquages opposés | 760 images · 49,98 images/s | 754 images · 49,58 images/s |
+
+Le témoin est une construction séparée de la même révision, où les quatre conditions de course nocturne dans cart.rs sont remplacées par faux. Il reçoit la même séquence de commandes. Le test aim décode séparément les adresses de tuiles des voitures Arcade et des faisceaux dans la page affichée. Les neuf poses ont été observées pour chaque joueur. Le [contrôle de jour](compare.py) compare les entrées, la télémétrie et les pixels hors des zones du panorama et des deux voitures sur [900 images par mode](../docs/neo/arcade.log). Il requiert deux dossiers de construction contenant les sorties arcade du même pilote de test.
+
+Les [reliefs](../src/ridges.rs) sont des panoramas périodiques de 960 × 32 pixels. Les crêtes lointaines, les versants, les plateaux, les neiges et les premiers plans sont générés par circuit. Chaque rangée de tuiles utilise quinze couleurs opaques et une entrée transparente. Un test Rust vérifie que les trente couleurs sont distinctes et utilisées après conversion sur cinq bits par canal. Le mode de comparaison Amiga reste accessible sous Windows.
 
 ## Chaîne de compilation
 
@@ -37,11 +52,11 @@ Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.s
 
 ## Organisation
 
-- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M et V1 restent muets. Les graphismes occupent 29 933 184 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
-- [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 428 poses couvrent 2 élévations, 21 angles et 34 hauteurs. Le découpage conserve 5 366 colonnes sur 9 996. La déduplication ramène les 29 988 tuiles initiales à 10 218. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
+- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M et V1 restent muets. Les graphismes occupent 30 116 736 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
+- [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 437 poses comprennent 1 428 vues du trafic et de la poursuite, ainsi que 9 vues Arcade. Le découpage conserve 5 411 colonnes sur 10 059. La déduplication ramène les 30 177 tuiles initiales à 10 346. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
 - Les circuits conservent 256 échantillons physiques et utilisent 1 024 positions de caméra par tour. La projection de route en Rust combine 23 courbures par symétrie, 17 positions latérales avec défilement au pixel et 8 phases de marquage obtenues avec 4 motifs et 2 palettes. L’horizon nominal passe de la ligne 96 sur 224 en solo à la ligne 68 sur 112 en duo.
 - Le ciel dessiné par le moteur graphique et les silhouettes de montagnes sont deux plans distincts. La fonction de parallaxe de la bibliothèque ir68_portal, exposée dans ir68_2d, calcule à la construction le décalage sur 320 pixels pour un panorama de 960 pixels. La fermeture du tour est répartie sur les 1 024 échantillons.
-- Les deux pages de 188 colonnes réservent chacune 94 colonnes par vue en duo. Les chaînes de colonnes du ciel et du relief restent en place entre les images. Les numéros de tuiles sont réécrits quand leur sélection change. Les motifs de route sont générés en Rust. Les silhouettes de relief, les données des tracés et la voiture de la vue Arcade proviennent encore de ressources Amiga. Les autres vues arrière proviennent des poses du modèle 3D retravaillées.
+- Les deux pages de 188 colonnes réservent chacune 94 colonnes par vue en duo. Les chaînes de colonnes du ciel et du relief restent en place entre les images. Les numéros de tuiles sont réécrits quand leur sélection change. Les motifs de route sont générés en Rust. Les tracés conservent leurs données de référence. Toutes les vues arrière de la cartouche dérivent des rendus du modèle 3D.
 - Les concurrents utilisent ir68_race pour l’évitement et la route utilise ir68_traffic pour la position des accessoires. Le HUD affiche la vitesse, le rang, le tour et la vue. La ligne supplémentaire en solo affiche le rapport, le compte-tours et une jauge de carburant indicative liée à la progression.
 
 ## Contrôles sous Geolith
@@ -56,6 +71,10 @@ python3 neo/test.py duo full dense > target/neo/all2.log
 python3 neo/meter.py
 python3 neo/meter.py duo
 python3 neo/meter.py duo launch
+python3 neo/test.py arcade
+python3 neo/test.py arcade duo dense
+python3 neo/test.py night dense aim
+python3 neo/test.py night duo dense aim
 python3 neo/test.py capture
 ~~~
 
@@ -66,7 +85,7 @@ La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle 
 Pour encoder le fichier brut de démonstration à la cadence du MVS, utiliser FFmpeg avec libx264.
 
 ~~~bash
-ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.8-Neo-Geo.mp4
+ffmpeg -f rawvideo -video_size 320x224 -pixel_format bgra -framerate 15625/264 -i target/neo/demo.bgra -vf 'scale=1280:896:flags=neighbor,format=yuv420p' -c:v libx264 -crf 15 -movflags +faststart Lotus-0.8.9-Neo-Geo.mp4
 ~~~
 
 Les crédits des graphismes figurent dans [Sketchfab.md](../docs/Sketchfab.md) et sur la [page d’accueil](../README.md).

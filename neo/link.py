@@ -37,7 +37,7 @@ m[0x66:0x68]=bytes.fromhex('ed45')
 parts=[p,s,m,bytes(1048576),b'',c.ljust(33554432,b'\0')]
 header=bytearray(4096)
 struct.pack_into('<4s10I',header,0,b'NEO\1',*map(len,parts),2026,1,0,0x729)
-title=b'LOTUS THE TRIBUTE 0.8.8'
+title=b'LOTUS THE TRIBUTE 0.8.9'
 header[44:44+len(title)]=title
 header[77:81]=b'IR68'
 with open('Lotus-the-tribute.neo','wb') as out:

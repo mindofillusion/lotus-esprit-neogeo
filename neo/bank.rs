@@ -1,4 +1,4 @@
-//! Declare the two camera banks using the same IRSP builder as Venturi.
+//! Declare the three camera banks using the same IRSP builder as Venturi.
 use ir68_2d::assets::SpriteBank;
 use std::fs;
 include!("tiles.rs");
@@ -20,6 +20,7 @@ fn main() {
     for pose in cars.chunks_exact(21 * 128) {
         sprites.push(pose, 3, [56, 48], &[0; 21]).unwrap();
     }
-    assert_eq!(sprites.count(), 1428);
+    assert_eq!(ARCADE - CARS, 1428 * 21);
+    assert_eq!(sprites.count(), 1428 + 9);
     fs::write("cart.sprites", sprites.bytes()).unwrap();
 }

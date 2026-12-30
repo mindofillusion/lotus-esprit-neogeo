@@ -1,4 +1,4 @@
-// Bake indexed pixel art from the 182 Sketchfab renders. See docs/Sketchfab.md.
+// Bake indexed pixel art from the 191 Sketchfab renders. See docs/Sketchfab.md.
 const fs=require('node:fs'),path=require('node:path')
 const {PNG}=require('pngjs')
 const root=path.join(__dirname,'..')
@@ -11,14 +11,14 @@ const sizes=[4,11,16,21,26,30,33,36,39,42,45,48,51,54,57,60,62].map(i=>{
 })
 const logo=['1000111011101010111','1000101001001010100','1000101001001010001','1110111001001110111']
 const axles=[],intermediate=[],frames=[],unique=new Set()
-function render(data,box,pose,high,level){
+function render(data,box,pose,high,level,arcade){
  const [x0,y0,x1,y1]=box
  const [size,h]=level<17?sizes[level]:[Math.round((level-17+6)*64/39),level-17+6]
  const angle=pose*Math.PI/90,c=Math.cos(angle),s=Math.sin(angle)
- const pitch=(high?12:3)*Math.PI/180
+ const pitch=(arcade?arcade.pitch:high?12:3)*Math.PI/180
  // Keep the rear track at the original scale. Side area grows with yaw.
  const native=[64,67,67,70,72]
- const w=Math.round(size*(Math.abs(pose)<=4?native[Math.abs(pose)]/64:(x1-x0)/326))
+ const w=arcade?arcade.width:Math.round(size*(Math.abs(pose)<=4?native[Math.abs(pose)]/64:(x1-x0)/326))
  const dx=(x1-x0)/w,dy=(y1-y0)/h
  const buf=Buffer.alloc(6+w*h)
  buf[0]=w;buf[1]=h
@@ -27,7 +27,7 @@ function render(data,box,pose,high,level){
    const f=2208/(1380-z)
    return [(435+f*(side*c-axle*s)-x0)/dx,(168+f*(z*Math.sin(pitch)+(50-height)*Math.cos(pitch))-y0)/dy]
  }
- if(high&&level===0){
+ if(!arcade&&high&&level===0){
    // Track centres in hundredths of a native pixel, measured from the
    // centre of the bottom edge. Store them once at the reference scale.
    const axle=z=>{
@@ -138,10 +138,7 @@ function render(data,box,pose,high,level){
  }
  return buf
 }
-for(const high of [false,true])for(let n=0;n<91;n++){
- const side=n<15||n>=76
- const id=n<15?n:n>=76?n-61:n-15
- const file=(side?'side':'se')+(high?12:3)+'p'+id+'.png'
+function capture(file){
  const raw=fs.readFileSync(path.join(process.argv[2],file))
  const {width,height,data}=PNG.sync.read(raw)
  if(width!==864||height!==336)throw Error(file)
@@ -151,17 +148,39 @@ for(const high of [false,true])for(let n=0;n<91;n++){
    l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1)
  }
  if(!l||!t||r>=864||b>=336||l>=r)throw Error('Clipped or empty '+file)
- for(let level=0;level<sizes.length;level++)frames.push(render(data,[l,t,r,b],n-45,high,level))
+ return {data,box:[l,t,r,b]}
+}
+for(const high of [false,true])for(let n=0;n<91;n++){
+ const side=n<15||n>=76
+ const id=n<15?n:n>=76?n-61:n-15
+ const file=(side?'side':'se')+(high?12:3)+'p'+id+'.png'
+ const {data,box}=capture(file)
+ for(let level=0;level<sizes.length;level++)frames.push(render(data,box,n-45,high,level))
  // Traffic advances continuously. Reduce the source at the target height
  // rather than resizing lettering and lens pixels from another sprite.
  if(high&&Math.abs(n-45)<=20)for(let h=6;h<=54;h++)
-   intermediate.push(render(data,[l,t,r,b],n-45,high,17+h-6))
+   intermediate.push(render(data,box,n-45,high,17+h-6))
 }
 if(unique.size!==182)throw Error('Duplicate camera frames')
 frames.push(...intermediate)
-const table=Buffer.alloc(frames.length*4)
-let pos=table.length
-frames.forEach((f,i)=>{table.writeUInt32LE(pos,i*4);pos+=f.length})
-fs.writeFileSync(path.join(root,'data/rear.idx'),Buffer.concat([table,...frames]))
-
+function writeBank(file,poses){
+ const table=Buffer.alloc(poses.length*4)
+ let pos=table.length
+ poses.forEach((f,i)=>{table.writeUInt32LE(pos,i*4);pos+=f.length})
+ fs.writeFileSync(path.join(root,'data',file),Buffer.concat([table,...poses]))
+}
+// Match the reference bounding boxes and the rear panel centre at each
+// steering step. Read only the original dimensions, never the source pixels.
+const plan=require('../art/plan.json').find(p=>p.id==='classic')
+const pitch=plan.pitch[0]
+const arcade=plan.angles.map((angle,i)=>{
+ const {data,box}=capture(plan.id+pitch+'p'+i+'.png')
+ const offset=cars.readUInt32BE(i*4)
+ const width=cars.readUInt16BE(offset)
+ if(cars.readUInt16BE(offset+2)!==sizes[0][1])throw Error('Unexpected Arcade height')
+ return render(data,box,(90-angle)/2,true,0,{pitch,width})
+})
+if(arcade.length!==9||unique.size!==191)throw Error('Missing or duplicate Arcade pose')
+writeBank('rear.idx',frames)
+writeBank('arcade.idx',arcade)
 fs.writeFileSync(path.join(root,'data/axles.rs'),'[\n'+axles.map(a=>'    ['+a.join(', ')+'],').join('\n')+'\n]\n')

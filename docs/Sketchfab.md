@@ -2,7 +2,21 @@
 
 Les sprites du joueur et des concurrents dérivent du [modèle de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les captures et leurs adaptations graphiques conservent cette attribution. La voiture de 1983 a des persiennes et un becquet intégré, différents de la Turbo SE plus récente.
 
-Le [visualiseur officiel](https://sketchfab.com/developers/viewer/functions) produit 182 PNG transparents de 864 × 336 pixels. La caméra décrit un arc de rayon 1380 autour de (0, 0, 50). Le champ vertical reste à 8,7° aux deux élévations de 3° et 12°. Les 122 images d’origine couvrent −60° à +60°. La série side ajoute 60 images entre 62° et 90° de chaque côté, pour les deux élévations. Le pas est de 2°. Les deux côtés sont rendus séparément.
+Le [visualiseur officiel](https://sketchfab.com/developers/viewer/functions) produit 191 PNG transparents de 864 × 336 pixels. La caméra décrit un arc de rayon 1380 autour de (0, 0, 50). Le champ vertical reste à 8,7° pour les élévations de 3°, 9° et 12°. Les 122 images d’origine couvrent −60° à +60°. La série side ajoute 60 images entre 62° et 90° de chaque côté, pour les deux élévations. Ces deux séries utilisent un pas de 2°. Les deux côtés sont rendus séparément.
+
+## Les neuf poses Arcade
+
+La série classic utilise neuf rendus supplémentaires à 9° d’élévation. Le cadrage a été choisi en comparant la position verticale des feux sur des essais à 8°, 9° et 10°. Le braquage est calibré sur le déplacement latéral du centre du bandeau arrière. L’angle de la caméra Amiga est estimé à partir de ces repères.
+
+| Braquage | Angle de la pose | Dimensions en pixels |
+| --- | ---: | ---: |
+| Centre | 0° | 64 × 39 |
+| ±1 | ±1,5° | 67 × 39 |
+| ±2 | ±5° | 67 × 39 |
+| ±3 | ±8,5° | 70 × 39 |
+| ±4 | ±13° | 72 × 39 |
+
+Les fichiers classic9p0.png à classic9p8.png sont réduits à leur taille finale à partir des rendus transparents. Le convertisseur lit les dimensions des images de référence. Les pixels de la nouvelle carrosserie proviennent du modèle. La banque data/arcade.idx contient les neuf poses. La ligne des pneus reste ancrée à la même hauteur en solo et en duo.
 
 ## Reproduction
 
@@ -14,7 +28,7 @@ Les rendus bruts sont fournis dans art/sketchfab. Pour les refaire, lancer `py a
 
 La banque data/rear.idx contient 5 103 sprites. Aux 3 094 sprites de référence s’ajoutent 2 009 tailles intermédiaires pour le trafic, de 6 à 54 pixels de haut par pas de 1 pixel, entre −40° et +40° par pas de 2°. Le fichier data/axles.rs donne les centres projetés des essieux en centièmes de pixel pour chaque angle de la caméra à 12°. Les deux fichiers sont produits par tools/rear.cjs. La table initiale donne les offsets sur 32 bits petit-boutistes, dans l’ordre élévation, angle, profondeur pour le premier groupe, puis angle et hauteur pour le second. Chaque image commence par six octets pour la largeur, la hauteur, puis les coordonnées des deux contacts arrière. Chaque pixel utilise ensuite un octet avec un indice de 0 à 15. Le zéro est transparent. Rust convertit les couleurs RVB sur 12 bits. Les indices 8 et 9 changent au freinage, les indices 10 à 15 dépendent de la livrée.
 
-La vue Poursuite partage la banque à 12° avec le trafic. Windows utilise neuf braquages du pilote et des orientations supplémentaires pour la projection des adversaires. La ROM convertit les poses nécessaires en tuiles 4 bits sur neuf niveaux de taille et 21 orientations. Les rendus source couvrent une plage plus large que les poses sélectionnées en course.
+La vue Poursuite partage la banque à 12° avec le trafic. Windows utilise neuf braquages du pilote et des orientations supplémentaires pour la projection des adversaires. La ROM convertit les poses nécessaires en tuiles 4 bits sur 34 niveaux de taille et 21 orientations pour les vues à 3° et 12°. La vue Arcade conserve sa banque distincte. Les rendus source couvrent une plage plus large que les poses sélectionnées en course.
 
 ## Galerie de contrôle
 

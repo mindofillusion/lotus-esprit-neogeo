@@ -29,7 +29,7 @@ pub(super) struct Pose {
     pub w: i32,
     pub h: i32,
     #[cfg(test)]
-    contact: [(i32, i32); 2],
+    pub(super) contact: [(i32, i32); 2],
     pub(super) pixels: &'static [u8],
 }
 impl Pose {
@@ -48,9 +48,16 @@ impl Pose {
             Self::new(angle, true, stage)
         }
     }
+    pub fn arcade(steering_index: usize) -> Self {
+        assert!(steering_index < 9);
+        Self::read_pose(include_bytes!("../data/arcade.idx"), steering_index * 4)
+    }
     fn at(slot: usize) -> Self {
-        let offset = u32::from_le_bytes(DATA[slot..slot + 4].try_into().unwrap()) as usize;
-        let b = &DATA[offset..];
+        Self::read_pose(DATA, slot)
+    }
+    fn read_pose(data: &'static [u8], slot: usize) -> Self {
+        let offset = u32::from_le_bytes(data[slot..slot + 4].try_into().unwrap()) as usize;
+        let b = &data[offset..];
         let (w, h) = (b[0] as i32, b[1] as i32);
         Self {
             w,
@@ -73,7 +80,6 @@ pub(super) fn palette(driver: usize, braking: bool) -> [u32; 16] {
     p.map(rgb)
 }
 impl Canvas {
-    #[cfg(test)]
     pub(super) fn rear(
         &mut self,
         frame: &Pose,

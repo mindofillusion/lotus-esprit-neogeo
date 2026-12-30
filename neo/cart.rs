@@ -160,7 +160,11 @@ unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
     }
     let a = attribute | ((tile >> 16) as u16) << 4;
     match h {
-        2 => upload::<2>(tile as u16, a, at, w, 2),
+        1 => upload::<1>(tile as u16, a, at, w, 1),
+        // Each mountain column spans two tiles. Give the summit and
+        // foothills their own palette without adding a sprite column.
+        2 if pal == 231 => upload::<2>(tile as u16, a, at, w, 2),
+        2 => upload::<2>(tile as u16, a + (112 << 8), at, w, 2),
         3 => upload::<3>(tile as u16, a, at, w, 3),
         4 => upload::<4>(tile as u16, a, at, w, 4 + skip as u16),
         5 => upload::<5>(tile as u16, a, at, w, 7),
@@ -181,7 +185,11 @@ unsafe fn upload<const H: u16>(mut tile: u16, a: u16, mut at: u16, mut width: u1
         }
         if H > 1 {
             put(tile + 1);
-            put(a);
+            put(if H == 2 && a >> 8 != 231 {
+                a + (33 << 8)
+            } else {
+                a
+            });
         }
         if H > 2 {
             put(tile + 2);
@@ -529,10 +537,22 @@ fn axis(lane: i16, fine: i16, turn: i16, d: i16) -> i16 {
     let bend = ((((s * s) >> 4) * turn.abs()) + 64) >> 7;
     160 - fine - lane * d / 8 + if turn < 0 { -bend } else { bend }
 }
+// Use a single signed 16-bit projection for the tyre pose and its lights.
+#[inline(never)]
+extern "C" fn orientation(lane: u16, x: u16, turn: u16, d: u16, steer: u16) -> i16 {
+    let lateral = (lane as i16 * 16 - x as i16) >> 4;
+    let bend = (turn as i16 * (128 - d as i16)) >> 8;
+    lateral + bend + steer as i16 / 4
+}
+#[inline(never)]
 unsafe extern "C" fn vehicle(x: i16, y: i16, size: u16, angle: u16, paint: u16, limit: u16) {
     let frame = (if LOTUS.players == 2 { 714 } else { 0 })
         + (size - 6) * 21
         + ((angle as i16).clamp(-10, 10) + 10) as u16;
+    vehicle_pose(x, y, frame, paint, limit);
+}
+#[inline(always)]
+unsafe fn vehicle_pose(x: i16, y: i16, frame: u16, paint: u16, limit: u16) {
     // IR68 sprites68 gives each column its own top and occupied height.
     let mut col = COLUMNS.0.as_ptr().cast::<u16>().add((frame as usize) << 5);
     let count = *col;
@@ -579,6 +599,46 @@ unsafe extern "C" fn vehicle(x: i16, y: i16, size: u16, angle: u16, paint: u16, 
 }
 const VISIBLE: usize = 10;
 static mut NEAR: [i16; VISIBLE * 2] = [0; VISIBLE * 2];
+#[inline(never)]
+unsafe extern "C" fn lamps(steer: u16, view: u16, split: u16, height: u16) {
+    let split = split != 0;
+    let horizon = height as i16;
+    let steer = steer as i16;
+    let cockpit = view == 2 || view == 3;
+    let pose = (steer + 4) as u16;
+    let mut frame = pose;
+    let center = if view == 4 {
+        frame += 9;
+        static ARCADE_SHIFT: [i16; 9] = [-27, -17, -10, -3, 0, 3, 10, 17, 27];
+        *ARCADE_SHIFT.get_unchecked(pose as usize)
+    } else {
+        static CHASE_SHIFT: [i16; 9] = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
+        *CHASE_SHIFT.get_unchecked(pose as usize)
+    };
+    let tile = if cockpit {
+        DASH_LIGHTS - SAVED
+            + if split {
+                216 + frame as u32 * 8
+            } else {
+                frame as u32 * 24
+            }
+    } else {
+        BEAMS - SAVED
+            + if split {
+                864 + frame as u32 * 16
+            } else {
+                frame as u32 * 48
+            }
+    };
+    draw(
+        tile,
+        231,
+        (if cockpit { 128 } else { 96 }) + center,
+        horizon + if split { 4 } else { 14 },
+        if cockpit { 4 } else { 8 },
+        if split { 2 } else { 6 },
+    );
+}
 unsafe fn render(id: u16, pos: u16) {
     let view_start = FIRST;
     let p = *car(id);
@@ -619,7 +679,7 @@ unsafe fn render(id: u16, pos: u16) {
         plane + 280 + ((heading >> 4) * 2) as u32,
         52 + LOTUS.course,
         -((heading & 15) as i16),
-        y + horizon - 24,
+        y + horizon - 32,
         21,
         2,
     );
@@ -632,6 +692,10 @@ unsafe fn render(id: u16, pos: u16) {
         if split { 3 } else { 9 },
     );
     let cockpit = p.view == 2 || p.view == 3;
+    if LOTUS.course == 24 {
+        lamps(p.steer as u16, p.view, split as u16, (y + horizon) as u16);
+    }
+
     let kind = t >> 5;
     let mut tree = 0;
     while tree < (if cockpit { 0 } else { 2 }) {
@@ -707,7 +771,46 @@ unsafe fn render(id: u16, pos: u16) {
         write(order.add(l), j);
     }
     let mut l = used;
-    let limit = view_start + 94 - if cockpit { 20 } else { 7 };
+    let limit = view_start + 94
+        - if cockpit {
+            20
+        } else if LOTUS.course == 24 {
+            5
+        } else {
+            7
+        };
+    if LOTUS.course == 24 && !cockpit && (!split || used < 5) {
+        // Light falls on the ground, behind all cars in the display list.
+        let mut lamp = 0usize;
+        while lamp < used && lamp < (if split { 1 } else { 2 }) {
+            let dz = read(gap.add(lamp)).max(0);
+            if dz > 220 {
+                break;
+            }
+            let q = &*car(read(order.add(lamp)));
+            let ahead = *DIST.get_unchecked(((dz + 42) >> 2) as usize) as i16;
+            let d = *DIST.get_unchecked((dz >> 2) as usize) as i16;
+            let yaw = orientation(
+                lane as u16,
+                q.x as u16,
+                turn as u16,
+                d as u16,
+                q.steer as u16,
+            );
+            let x = axis(lane, fine, turn, d) + ((q.x * d) >> 7) + ((yaw.clamp(-10, 10) * d) >> 5);
+            let step = ((ahead - 16) >> 4).clamp(0, 3) as u16;
+            let cols = step + 2;
+            let foot = horizon + ((depth * ahead) >> 7);
+            if FIRST + cols + 10 <= limit && x > 0 && x < 320 {
+                static OFFSET: [u16; 4] = [0, 2, 5, 9];
+                let tile = LIGHTS - SAVED
+                    + (if split { 14 } else { 0 })
+                    + *OFFSET.get_unchecked(step as usize) as u32;
+                draw(tile, 230, x - cols as i16 * 8, y + foot - 16, cols, 1);
+            }
+            lamp += 1;
+        }
+    }
     while l > 0 {
         l -= 1;
         let dz = read(gap.add(l));
@@ -723,12 +826,23 @@ unsafe fn render(id: u16, pos: u16) {
         let size = ((d * scale + 64) >> 7).clamp(6, 39) as u16;
         // The instantaneous road tangent and the car's axle spacing use
         // the same sign, independently of position on the screen.
-        let yaw = ((lane * 16 - q.x) >> 4) + (turn * (128 - d) >> 8) + q.steer / 4;
+        let yaw = orientation(
+            lane as u16,
+            q.x as u16,
+            turn as u16,
+            d as u16,
+            q.steer as u16,
+        );
         if x > -48 && x < 368 {
             // Reserve the nearest car when a dashboard takes twenty columns.
             if l == 0
                 || (cockpit && FIRST + 7 + 3 <= limit)
-                || (!cockpit && (l < 3 || FIRST + 18 <= limit))
+                || (!cockpit
+                    && (if LOTUS.course == 24 {
+                        l < 2 || FIRST + 14 <= limit
+                    } else {
+                        l < 3 || FIRST + 18 <= limit
+                    }))
             {
                 vehicle(x, y + foot, size, yaw as u16, j + q.brake, limit);
             }
@@ -744,7 +858,13 @@ unsafe fn render(id: u16, pos: u16) {
             id + p.brake,
             189,
         ),
-        4 => draw(OLD + ((p.steer + 4) * 18) as u32, 5, 112, floor - 48, 6, 3),
+        4 => vehicle_pose(
+            160,
+            floor,
+            ((ARCADE - CARS) / 21) as u16 + (p.steer + 4) as u16,
+            id + p.brake,
+            189,
+        ),
         _ => {
             let step = (p.speed >> 5).min(5);
             let index = if split { 12 } else { 0 };
@@ -874,7 +994,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.8");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.9");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {

@@ -1,6 +1,6 @@
 [package]
 name="lotus_arcade"
-version="0.8.7"
+version="0.8.9"
 edition="2021"
 [profile.release]
 panic="abort"

@@ -31,10 +31,11 @@ for (offset,) in struct.iter_unpack('>I', part('idx')):
         offset += 10
     assert 1 <= len(columns) <= 7
     records.extend((struct.pack('>Hh', len(columns), first) + b''.join(columns)).ljust(64,b'\0'))
-assert len(records) == 1428 * 64
+poses = len(records) // 64
+assert poses == 1428 + 9
 Path('columns.bin').write_bytes(records)
 # Keep all direct-address planes consecutive after the deduplicated poses.
-end = base + 1428*21
+end = base + poses*21
 delta = end - base - len(bank)//128
 assert delta > 0
 Path('video.bin').write_bytes(rom[:128*base]+bank+rom[128*end:])

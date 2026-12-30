@@ -1,7 +1,7 @@
-duo 0 253 [50, 51, 51, 51, 50] steps 253 peak 87 fps 49.913
-duo 1 254 [51, 51, 50, 51, 51] steps 254 peak 92 fps 50.11
-duo 2 254 [51, 51, 51, 50, 51] steps 253 peak 92 fps 50.11
-duo 3 254 [51, 50, 51, 51, 51] steps 253 peak 92 fps 50.11
-duo 4 253 [50, 51, 51, 50, 51] steps 254 peak 92 fps 49.913
-duo 5 253 [51, 50, 51, 51, 50] steps 253 peak 92 fps 49.913
-flips 1521 vblanks 1800 fps 50.012 sky/ridge positions 425 different views 1241
+duo 0 253 [50, 51, 51, 51, 50] steps 253 peak 66 fps 49.913
+duo 1 253 [51, 50, 50, 51, 51] steps 254 peak 71 fps 49.913
+duo 2 254 [51, 51, 51, 50, 51] steps 253 peak 71 fps 50.11
+duo 3 254 [51, 50, 51, 51, 51] steps 253 peak 72 fps 50.11
+duo 4 253 [50, 51, 51, 50, 51] steps 254 peak 72 fps 49.913
+duo 5 253 [51, 50, 51, 51, 50] steps 253 peak 72 fps 49.913
+flips 1520 vblanks 1800 fps 49.979 sky/ridge positions 425 different views 1240

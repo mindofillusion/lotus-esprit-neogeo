@@ -1,14 +1,22 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo 0.8.8 · Windows x64 0.8.7 · Rust et IR68**
+**Neo Geo et Windows x64 · 0.8.9 · Rust et IR68**
 
 [Construction de la cartouche et mesures](neo/README.md) · [Dernière publication 0.8.7](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.7)
 
-La version 0.8.8 de la cartouche sépare le ciel du relief. Dans chaque vue, les montagnes défilent trois fois plus vite que le ciel. La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le jeu conserve les vingt couleurs de carrosserie et réduit la région graphique de 64 à 32 Mio.
+La version 0.8.9 introduit les **phares directionnels** sur le circuit 25. La projection des faisceaux suit le braquage de chaque voiture. La vue Arcade reçoit [neuf nouvelles poses](docs/Sketchfab.md) tirées du modèle 3D, à l’échelle de la voiture Amiga. Les 33 panoramas sont générés en Rust. Chaque relief emploie 30 couleurs et défile trois fois plus vite que le ciel.
 
-| Départ du circuit 04 en duo · 0.8.7 | Même grille · 0.8.8 |
-| --- | --- |
-| ![Caméra précédente](docs/neo/twins-087.png) | ![Caméra basse et ciel séparé](docs/neo/twins.png) |
+| Vue Arcade | Avant | Après |
+| --- | --- | --- |
+| Circuit 01 | ![Ancienne voiture](docs/neo/old-solo.png) | ![Nouveau braquage](docs/neo/arcade-solo-384.png) |
+| Circuit 04 | ![Ancien duo](docs/neo/old-duo.png) | ![Deux livrées](docs/neo/arcade-duo-grid.png) |
+| Circuit 25 | ![Témoin sans phares](docs/neo/unlit.png) | ![Phares orientés](docs/neo/night-solo-384.png) |
+
+| Circuit 25 · À gauche | Dans l’axe | À droite |
+| --- | --- | --- |
+| ![Gauche](docs/neo/night-solo-403.png) | ![Centre](docs/neo/night-solo-116.png) | ![Droite](docs/neo/night-solo-384.png) |
+
+La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le jeu conserve les vingt couleurs de carrosserie dans une région graphique de 32 Mio.
 
 Le jeu propose 33 circuits, 20 voitures, deux tours par course et cinq caméras. Le solo occupe les 320 × 224 pixels. À deux, chaque joueur dispose de 320 × 112 pixels et peut changer de vue indépendamment. Les deux versions sont muettes. La conduite reste en adhérence, sans drift ni frein à main.
 
@@ -30,7 +38,7 @@ Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captur
 
 En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
 
-Les essais avec commandes programmées ont couvert les 33 courses en solo et en duo jusqu’à l’arrivée. Geolith a mesuré 49,99 images présentées par seconde en moyenne dans chaque mode. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
+Les essais avec commandes programmées ont couvert les 33 courses en solo et en duo jusqu’à l’arrivée. La moyenne des essais Geolith approche 50 images présentées par seconde dans les deux modes. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
 
 ### Différences entre les versions
 

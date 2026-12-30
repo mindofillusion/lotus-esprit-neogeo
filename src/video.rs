@@ -9,6 +9,8 @@ pub use camera::ViewMode;
 mod art;
 #[path = "colors.rs"]
 mod colors;
+#[path = "ridges.rs"]
+mod ridges;
 fn long(b: &[u8], p: usize) -> usize {
     word(b, p) * 65536 + word(b, p + 2)
 }
@@ -236,6 +238,35 @@ impl Canvas {
             }
         }
     }
+    fn cast_light(&mut self, x: i32, y: i32, light: i32) {
+        if !(0..320).contains(&x) || !(0..224).contains(&y) {
+            return;
+        }
+        let pixel = &mut self.pixels[(320 * y + x) as usize];
+        let channel = |shift: u32, value: u32| {
+            (((*pixel >> shift) & 255) + value * light as u32 / 16).min(255) << shift
+        };
+        *pixel = channel(16, 123) | channel(8, 117) | channel(0, 89);
+    }
+    fn rival_light(&mut self, x: i32, foot: i32, size: i32, horizon: i32, yaw: i32) {
+        if size < 10 || foot > self.clip {
+            return;
+        }
+        let reach = (foot - horizon).max(0);
+        let y = foot - reach * 2 / 5;
+        let x = x + yaw.clamp(-24, 24) * size / 24;
+        let h = (reach / 15).max(1);
+        for j in -h..=h {
+            for i in -size..=size {
+                let u = (i.abs() - size / 3) * 10 / size;
+                let v = j * 3 / h;
+                let value = 9 - u * u - v * v;
+                if value > 0 {
+                    self.cast_light(x + i, y + j, value);
+                }
+            }
+        }
+    }
     fn dashboard(&mut self, y: i32, c: Car, gauges: Instruments) {
         let Instruments {
             mph,
@@ -355,7 +386,9 @@ impl Canvas {
         let base = h - 9;
 
         let landscape = art::Landscape::new(word(a, 2), r.course);
-        let mountains = bank(96 + word(a, 2));
+        let ridges = self
+            .tribute
+            .then(|| ridges::Ridge::get(r.course, landscape.theme));
         let turn = |k: usize| a[164 + 12 * k] as i8 as i32;
         let heading = -32 * (0..seg).map(turn).sum::<i32>() - ((turn(seg) * 2 * phase) >> 8);
         let scroll = 1 - pan + ((heading * 960) >> 12);
@@ -377,12 +410,25 @@ impl Canvas {
                 }));
                 continue;
             }
-            if self.tribute {
+            if let Some(ridge) = ridges {
+                let v = (my - 31).max(j - hor - 12);
                 for x in 0..320 {
-                    let u = (x as i32 + scroll).rem_euclid(960);
-                    self.pixels[row + x] = landscape.sky(u, (my - 31).max(j - hor - 12));
+                    let u = (x as i32 + scroll).rem_euclid(960) as usize;
+                    let k = if my < 0 {
+                        0
+                    } else {
+                        ridge.ink[my as usize * 960 + u]
+                    };
+                    self.pixels[row + x] = if k == 0 {
+                        landscape.sky((x as i32 + scroll.div_euclid(3)).rem_euclid(320), v)
+                    } else {
+                        ridge.colors[my as usize / 16][k as usize]
+                    };
                 }
+                continue;
             }
+            // Only the explicit Amiga reference display reads these planes.
+            let mountains = bank(96 + landscape.theme);
             if my < 0 {
                 continue;
             }
@@ -394,11 +440,7 @@ impl Canvas {
                     ix |= (((mountains[at + 3840 * b] >> (7 - u % 8)) & 1) as usize) << b
                 }
                 if ix < 7 {
-                    self.pixels[row + x] = if self.tribute {
-                        landscape.peak(ix, high[ix])
-                    } else {
-                        rgb(high[ix])
-                    }
+                    self.pixels[row + x] = rgb(high[ix]);
                 }
             }
         }
@@ -514,6 +556,29 @@ impl Canvas {
         } else {
             None
         };
+        if self.tribute && r.course == 24 {
+            let classic = mode == ViewMode::Classic;
+            let center = if classic {
+                140 - i32::from(lines[map.height as usize - 1].pit)
+            } else {
+                local.as_ref().map_or(160, |proj| proj.x)
+            };
+            let yaw = local.as_ref().map_or(2 * c.steering, |p| p.yaw(c, true));
+            for j in hor..base {
+                let d = (j - hor) * 128 / (base - hor).max(1);
+                let shift = if classic {
+                    art::light_axis(c.steering.clamp(-4, 4), true, d)
+                } else {
+                    yaw * (150 - d) / 41
+                };
+                for delta in -61..=61 {
+                    let light = art::beam(delta, d);
+                    if light > 0 {
+                        self.cast_light(center + shift + delta, y + j, light);
+                    }
+                }
+            }
+        }
         let mut objects = Vec::with_capacity(68);
         for step in 1..limit {
             let (kind, side, extra) = event(step);
@@ -652,6 +717,15 @@ impl Canvas {
                         q.steering.abs() >= 2,
                         self.clip - y,
                     ));
+                    if self.tribute && r.course == 24 {
+                        self.rival_light(
+                            pan + proj.x,
+                            y + 8 + proj.bottom,
+                            proj.height,
+                            y + hor,
+                            yaw,
+                        );
+                    }
                     self.traffic(
                         &pose,
                         kind,
@@ -668,6 +742,21 @@ impl Canvas {
                 let angle =
                     ((((284 - sx) >> 2) + ((-map.direction(depth)) >> 2) + steer) >> 3).clamp(0, 8);
                 let idx = car_image(if st < 0 { 16 } else { st as usize }, angle as usize);
+                if self.tribute {
+                    let pose = rear::Pose::arcade(angle as usize);
+                    let height = word(cars, long(cars, idx * 4) + 2) as i32;
+                    if r.course == 24 {
+                        self.rival_light(
+                            sx,
+                            bottom,
+                            height,
+                            y + hor,
+                            art::light_axis(angle - 4, true, 109),
+                        );
+                    }
+                    self.traffic(&pose, kind, r.cars[kind].braking, sx, bottom, y + 8, height);
+                    continue;
+                }
                 self.paint_sprite(
                     cars,
                     idx + if other { 0 } else { 63 },
@@ -754,32 +843,39 @@ impl Canvas {
                 let bottom = y + base;
                 // The pit flag shares the low bit of the projected lateral offset.
                 let player_x = 140 - i32::from(lines[map.height as usize - 1].pit);
-                let left = player_x - word(cars, long(cars, pose * 4)) as i32 / 2;
-                self.paint_sprite(cars, pose, player_x, bottom, y, &pal, Some(0));
-                let parts = &bank(80)[7938..];
-                let mut overlay = |k: usize, dx: i32, dy: i32| {
-                    let p = long(parts, k * 4);
-                    self.sprite(
-                        parts,
-                        k,
-                        left + dx + word(parts, p) as i32 / 2,
-                        bottom - 39 + dy + word(parts, p + 2) as i32,
-                        y,
-                        &pal,
-                    )
-                };
-                overlay(18 + i, [43, 39, 35, 32, 30, 30, 28, 27, 24][pose], 28);
-                if c.braking {
-                    overlay(
-                        [21, 21, 22, 22, 22, 22, 22, 21, 20][pose],
-                        [24, 18, 12, 8, 5, 6, 5, 6, 6][pose],
-                        20,
-                    );
-                    overlay(
-                        [20, 21, 22, 22, 22, 22, 22, 21, 21][pose],
-                        [63, 60, 57, 56, 54, 54, 50, 48, 44][pose],
-                        20,
-                    )
+                if self.tribute {
+                    self.clip = y + h;
+                    self.rear(&rear::Pose::arcade(pose), i, c.braking, player_x, bottom, y);
+                    self.clip = 224;
+                } else {
+                    // Preserve the Amiga comparison mode and its overlays.
+                    let left = player_x - word(cars, long(cars, pose * 4)) as i32 / 2;
+                    self.paint_sprite(cars, pose, player_x, bottom, y, &pal, Some(0));
+                    let parts = &bank(80)[7938..];
+                    let mut overlay = |k: usize, dx: i32, dy: i32| {
+                        let p = long(parts, k * 4);
+                        self.sprite(
+                            parts,
+                            k,
+                            left + dx + word(parts, p) as i32 / 2,
+                            bottom - 39 + dy + word(parts, p + 2) as i32,
+                            y,
+                            &pal,
+                        )
+                    };
+                    overlay(18 + i, [43, 39, 35, 32, 30, 30, 28, 27, 24][pose], 28);
+                    if c.braking {
+                        overlay(
+                            [21, 21, 22, 22, 22, 22, 22, 21, 20][pose],
+                            [24, 18, 12, 8, 5, 6, 5, 6, 6][pose],
+                            20,
+                        );
+                        overlay(
+                            [20, 21, 22, 22, 22, 22, 22, 21, 21][pose],
+                            [63, 60, 57, 56, 54, 54, 50, 48, 44][pose],
+                            20,
+                        )
+                    }
                 }
             }
         }
@@ -1508,3 +1604,55 @@ fn same_camera_and_shadow_for_every_driver() {
 #[cfg(test)]
 #[path = "../neo/assets.rs"]
 mod cart_assets;
+
+#[cfg(test)]
+mod tribute_checks {
+    use super::*;
+    #[test]
+    fn arcade_pose_geometry() {
+        let expected = [72, 70, 67, 67, 64, 67, 67, 70, 72];
+        for (i, w) in expected.into_iter().enumerate() {
+            let frame = rear::Pose::arcade(i);
+            assert_eq!((frame.w, frame.h), (w, 39));
+            assert!(frame.pixels.iter().all(|&x| x < 16));
+            assert!(frame.pixels[(38 * w) as usize..].iter().any(|&v| v != 0));
+            assert!(frame.pixels.contains(&8));
+            for (x, y) in frame.contact {
+                assert!((0..w).contains(&x) && y <= 39);
+            }
+        }
+    }
+    #[test]
+    fn headlights_follow_steering() {
+        for classic in [false, true] {
+            for depth in [22, 64, 91] {
+                let offsets: Vec<_> = (-4..=4)
+                    .map(|s| art::light_axis(s, classic, depth))
+                    .collect();
+                assert_eq!(offsets[4], 0);
+                assert!(offsets.windows(2).all(|p| p[0] < p[1]));
+                for i in 0..4 {
+                    assert_eq!(offsets[i], -offsets[8 - i]);
+                }
+            }
+        }
+        assert_eq!(art::beam(0, 0), 0);
+        assert!(art::beam(20, 64) > art::beam(0, 64));
+    }
+    #[test]
+    fn all_mountain_palettes_used() {
+        for course in 0..33 {
+            let theme = word(bank(course as usize), 2);
+            let panorama = ridges::Ridge::get(course, theme);
+            let mut used = std::collections::BTreeSet::new();
+            for (row, strip) in panorama.ink.chunks_exact(960).enumerate() {
+                for &k in strip {
+                    if k != 0 {
+                        used.insert(panorama.colors[row / 16][k as usize] & 0xf8f8f8);
+                    }
+                }
+            }
+            assert_eq!(used.len(), 30, "course {}", course + 1);
+        }
+    }
+}

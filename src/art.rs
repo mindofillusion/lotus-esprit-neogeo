@@ -227,24 +227,7 @@ impl Landscape {
                 }
             }
         }
-        // Two low ridgelines beyond the original mountain silhouettes.
-        let tri = |p: i32| ((u % p) - p / 2).abs();
-        let ridge = tri(96) / 3 + tri(32) / 4 + tri(12) / 3;
-        if h >= -9 - ridge {
-            c = mix(self.ramp[1], self.ramp[4], 3, 5)
-        }
-        if h >= -5 - (tri(80) / 3 + tri(24) / 3) {
-            c = mix(self.ramp[1], self.ramp[4], 2, 5)
-        }
         rgb(c)
-    }
-    pub fn peak(&self, i: usize, source: usize) -> u32 {
-        let c = match self.theme {
-            2 => [0x422, 0x945, 0xfc8, 0x553, 0xb54, 0xe86, 0x733][i],
-            4 | 5 => [0x224, 0x469, 0xeff, 0x164, 0x347, 0x8be, 0x579][i],
-            _ => mix(source, self.ramp[2], 1, 5),
-        };
-        rgb(if self.night { mix(c, 0x126, 3, 5) } else { c })
     }
     pub fn fleck(&self, ground: usize, side: i32, distance: i32, width: i32) -> usize {
         // Sparse clusters locked to world space. Do not scatter across road markings.
@@ -432,4 +415,31 @@ fn sprite_grids() {
             assert_eq!(row.len(), 24, "{row}");
         }
     }
+}
+
+/// Coverage of the twin headlight lobes, from 0 to 16. The road depth
+/// increases from zero at the horizon to 128 under the rear axle.
+pub fn beam(x: i32, depth: i32) -> i32 {
+    if !(12..=114).contains(&depth) {
+        return 0;
+    }
+    let offset = 18 + (105 - depth) / 16;
+    let side = (x.abs() - offset).abs();
+    let width = 36 - (depth - 53).abs() / 4;
+    let fade = (depth - 12).min(114 - depth);
+    // Elliptical hot centres. Do not expose a horizontal cut at the tip.
+    let v = (depth - 63).abs();
+    let falloff = side * side * 15 / (width * width) + v * v / 156;
+    (16 - falloff).clamp(0, fade.min(16))
+}
+
+/// Signed image-space offset of the projected centre of the pair of lights.
+/// Angles in tenths of a degree match the Sketchfab capture plan.
+pub fn light_axis(steer: i32, classic: bool, d: i32) -> i32 {
+    let yaw = if classic {
+        [0, 15, 50, 85, 130][steer.unsigned_abs() as usize] * steer.signum()
+    } else {
+        20 * steer
+    };
+    yaw * (150 - d) / 410
 }
