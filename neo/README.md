@@ -4,9 +4,19 @@
 
 ## Caméra 5 en écran partagé
 
+[Comparatif vidéo 0.8.9 et 0.8.10](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-0.8.10-comparatif.mp4) · [Détail du virage](../docs/neo/camera5-comparatif.png) · [ROM testée](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-the-tribute.neo)
+
 Les neuf poses supplémentaires à 3° occupent 123 tuiles uniques de plus après découpage, soit 15 744 octets. La cartouche reste dans la région C de 32 Mio. Le pas de braquage est commun aux deux élévations. Le test aim vérifie le choix du bloc de neuf poses en lisant les adresses de tuiles de la page affichée.
 
 Les enregistrements Geolith 0.8.9 et 0.8.10 couvrent chacun 900 rafraîchissements sur quatre séquences. Les deux séquences solo sont identiques pixel par pixel. Les seules différences en duo sont dans les rectangles de 72 × 39 pixels des pilotes. Le [contrôle](camera_compare.py) prend les deux dossiers de construction en arguments après les captures arcade et night dans chaque mode. Le passage illustré dans le README est la trame 352 du test night duo, avec une numérotation commençant à zéro.
+
+Pour reproduire la comparaison, compiler séparément [la 0.8.9](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/3af20d59c234a5769ca689f75222e7f9e1123027) et [la 0.8.10](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/v0.8.10), puis lancer les quatre commandes de capture `arcade` et `night` décrites plus bas dans chaque dossier. Depuis la 0.8.10, exécuter le contrôle suivant.
+
+~~~bash
+python3 neo/camera_compare.py /chemin/vers/lotus-089 /chemin/vers/lotus-0810
+~~~
+
+Le compteur `outside` doit rester à zéro pour chaque séquence. Le compteur `changed` indique 0 pour les deux séquences solo, 900 pour le duo de jour et 466 pour le duo de nuit.
 
 ## Résultats sous Geolith MVS
 
@@ -86,7 +96,7 @@ python3 neo/test.py capture
 
 [Le test](test.py) pilote les manettes et lit la RAM sans modifier les positions des voitures. Il vérifie la grille, le choix du circuit, la pause, les cinq caméras, le freinage, le classement final et le passage au circuit suivant. En duo, les deux manettes sont indépendantes. [Journal solo](../docs/neo/solo.log) · [Journal du duel](../docs/neo/duo.log) · [Rapport du compilateur](../docs/neo/lotus.ccr.json).
 
-La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle porte sur chaque rafraîchissement du test duo complet avec dense et sur un rafraîchissement sur six en solo. Le test ne valide ni une console réelle ni un firmware NeoSD. La capture vidéo affiche les vues du circuit 01 puis le duo sur le circuit 04. Les temps de menu entre les deux courses sont coupés.
+La mesure des colonnes par ligne prend en compte le chaînage des sprites. Elle porte sur chaque rafraîchissement du test duo complet avec dense et sur un rafraîchissement sur six en solo. Le test ne valide ni une console réelle ni un firmware NeoSD. La commande optionnelle `capture` produit une démonstration distincte du comparatif de la publication. Elle affiche les vues du circuit 01 puis le duo sur le circuit 04. Les temps de menu entre les deux courses sont coupés.
 
 Pour encoder le fichier brut de démonstration à la cadence du MVS, utiliser FFmpeg avec libx264.
 

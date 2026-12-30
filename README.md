@@ -2,13 +2,23 @@
 
 **Neo Geo et Windows x64 · 0.8.10 · Rust et IR68**
 
-[Construction de la cartouche et mesures](neo/README.md) · [Dernière publication 0.8.7](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.7)
+[**ROM Neo Geo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-the-tribute.neo) · [**Windows x64**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-the-tribute.exe) · [**Archive complète avec sources**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-the-tribute-0.8.10.zip)
+
+[Notes de version](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.10) · [Sources 0.8.10](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/v0.8.10) · [Empreintes SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/SHA256SUMS.txt) · [Compilation et mesures](neo/README.md)
+
+## Caméra Arcade en duo · 0.8.10
 
 La **caméra 5 en duo** utilise désormais une élévation de 3° pour les deux pilotes et leurs adversaires. Les neuf poses de la Lotus ont été rendues à nouveau à partir du modèle 3D. Le solo conserve son angle de 9°. Les dimensions, la ligne de contact des pneus et l’orientation des phares sont inchangées.
 
-| Circuit 25 · 0.8.9 · 9° | Même instant · 0.8.10 · 3° |
-| --- | --- |
-| ![Avant](docs/neo/camera5-089.png) | ![Après](docs/neo/camera5-0810.png) |
+![Circuit 25 de nuit, même virage à 99 km/h. À gauche la 0.8.9 à 9°, à droite la 0.8.10 à 3°.](docs/neo/camera5-comparatif.png)
+
+[Voir le comparatif vidéo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-0.8.10-comparatif.mp4) · [Image complète en 0.8.9](docs/neo/camera5-089.png) · [Image complète en 0.8.10](docs/neo/camera5-0810.png)
+
+La vidéo s’ouvre sur le circuit 25, avec le premier pilote à 99 km/h et le second à 102 km/h. Le ralenti montre le braquage, puis les deux écrans défilent à vitesse normale de nuit et de jour. Sur les 3 600 images comparées sous Geolith, les deux séquences solo sont identiques. En duo, les écarts se limitent aux voitures des pilotes.
+
+## Phares, reliefs et parallaxe · 0.8.8 et 0.8.9
+
+[Comparer les panoramas et les phares en vidéo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Lotus-0.8.9-comparatif.mp4)
 
 La version 0.8.9 a introduit les **phares directionnels** sur le circuit 25. La projection des faisceaux suit le braquage de chaque voiture. La vue Arcade reçoit [neuf nouvelles poses](docs/Sketchfab.md) tirées du modèle 3D, à l’échelle de la voiture Amiga. Les 33 panoramas sont générés en Rust. Chaque relief emploie 30 couleurs et défile trois fois plus vite que le ciel.
 
@@ -32,7 +42,7 @@ Le jeu propose 33 circuits, 20 voitures, deux tours par course et cinq caméras.
 | --- | --- | --- |
 | ![Titre de la ROM](docs/neo/title.png) | ![Course en solo](docs/neo/race1.png) | ![Deux joueurs](docs/neo/duel4.png) |
 
-Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captures de la [galerie Windows](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Vues.html) montrent séparément le rendu logiciel.
+Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captures de la [galerie Windows](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Vues.html) montrent séparément le rendu logiciel.
 
 | Commande | Au menu | En course |
 | --- | --- | --- |
@@ -44,7 +54,7 @@ Ces images proviennent de la ROM exécutée sous Geolith en mode MVS. Les captur
 
 En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
 
-Les essais avec commandes programmées ont couvert les 33 courses en solo et en duo jusqu’à l’arrivée. La moyenne des essais Geolith approche 50 images présentées par seconde dans les deux modes. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
+Les essais avec commandes programmées ont couvert les 33 courses en solo et en duo jusqu’à l’arrivée. Sous Geolith MVS, la ROM affiche en moyenne **49,99 images/s en solo** et **49,97 images/s en duo**. La cartouche reste à tester sur console et NeoSD physiques. [Compilation, commandes et vérifications](neo/README.md).
 
 ### Différences entre les versions
 
@@ -66,9 +76,9 @@ Les sprites dérivent du modèle [Lotus Esprit Turbo 1983 de esprit3d.website](h
 
 ## Jouer sous Windows
 
-Lancer **windows/Lotus-the-tribute.exe**. Le jeu contient ses ressources. F5 et F6 changent la caméra de chaque joueur. Télécharger [Vues.html](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.7/Vues.html) pour feuilleter les neuf braquages et les vues solo et duo hors ligne.
+Lancer **windows/Lotus-the-tribute.exe**. Le jeu contient ses ressources. F5 et F6 changent la caméra de chaque joueur. Télécharger [Vues.html](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Vues.html) pour comparer la vue Arcade en duo entre les versions 0.8.9 et 0.8.10, puis explorer les neuf braquages et les cinq caméras hors ligne.
 
-| Windows 0.8.0 | Windows 0.8.7 |
+| Windows 0.8.0 | Windows 0.8.10 |
 | --- | --- |
 | ![Trafic avant](docs/080-pack0.png) | ![Trafic après](pack0.png) |
 | ![Duo avant](docs/080-twins.png) | ![Duo après](twins.png) |
@@ -103,7 +113,7 @@ Les panoramas combinent les reliefs d’origine avec des silhouettes lointaines 
 
 ![Feux arrière, ciel étoilé et relief nocturne](Duel-24-480.png)
 
-Pour examiner les détails à ton rythme, télécharge Avant-Apres.html et ouvre-le dans ton navigateur. Le volet coulissant superpose les deux rendus. Les 164 vues de contrôle ont été vérifiées pixel par pixel avec le moteur de la 0.6.1.
+Pour examiner les détails à ton rythme, télécharge [Avant-Apres.html](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.10/Avant-Apres.html) et ouvre-le dans ton navigateur. Le volet coulissant superpose les deux rendus. Les 164 vues de contrôle ont été vérifiées pixel par pixel avec le moteur de la 0.6.1.
 
 ## Compiler sous Windows
 
