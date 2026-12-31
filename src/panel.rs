@@ -1,8 +1,8 @@
 //! Original indexed artwork for the two forward cameras. The host builds
 //! strips for each needle independently, so no gauge costs a sprite layer.
 pub const LEATHER: [u32; 16] = [
-    0, 0x060811, 0x101421, 0x1b2533, 0x2d3b4c, 0x485d70, 0x72889a, 0xb0cddd, 0x18251f, 0x526447,
-    0xbacc83, 0xfff4bd, 0xffd020, 0xff5124, 0x8e2018, 0x105537,
+    0, 0x080c14, 0x10161f, 0x202936, 0x34445b, 0x51698a, 0x809bc0, 0xb7d2ef, 0x59462f, 0xae925f,
+    0xdac08b, 0xffefd0, 0xffc42c, 0xf5472b, 0x81201e, 0x124037,
 ];
 pub const PAINT: [u32; 16] = [
     0, 0x070b15, 0x111623, 0x202c3b, 0x485967, 0x829bad, 0xc0dae3, 0xfff1c8, 0x4d0616, 0x82091a,
@@ -79,9 +79,10 @@ impl Art {
             x += 4;
         }
     }
+    // A black bezel, recessed glass and a narrow reflection along the top.
     fn dial(&mut self, x: i32, y: i32, r: i32, value: f32, tach: bool) {
-        let big = r > 20;
-        let scale = if tach { 8 } else { 10 };
+        let big = r > 16;
+        let scale = if tach { 8 } else { 9 };
         let pos = |n: f32, d: i32| {
             let a = (135. + 270. * n).to_radians();
             (
@@ -89,27 +90,31 @@ impl Art {
                 y + (a.sin() * d as f32).round() as i32,
             )
         };
-        self.disc(x, y + 1, r, 1);
-        self.disc(x, y - 1, r, 5);
-        self.disc(x, y, r, 1);
-        self.disc(x, y, r - 2, 8);
-        self.disc(x, y + 1, r - 4, 2);
-        if big {
-            for j in -23..0 {
-                let w = ((26 * 26 - j * j) as f32).sqrt() as i32;
-                self.bar(x - w, y + j, 2 * w, 1, if j < -16 { 4 } else { 3 });
-            }
+        self.disc(x, y + 1, r, 4);
+        self.disc(x, y - 1, r, 1);
+        self.disc(x, y, r - 1, 2);
+        self.disc(x, y, r - 2, 1);
+        self.disc(x, y, r - 3, 2);
+        for j in -r + 4..-1 {
+            let w = (((r - 3) * (r - 3) - j * j) as f32).sqrt() as i32;
+            self.bar(x - w, y + j, w + 1, 1, if j < -r / 2 { 4 } else { 3 });
+            self.bar(x + 1, y + j, w, 1, 3);
         }
-        for i in 0..=scale * 5 {
-            let f = i as f32 / (scale * 5) as f32;
-            let major = i % 5 == 0;
+        for i in 0..=scale * 4 {
+            let major = i % 4 == 0;
+            if !major && !big && (r < 10 || i % 2 != 0) {
+                continue;
+            }
+            let f = i as f32 / (scale * 4) as f32;
             let (u, v) = pos(f, r - 3);
             let (a, b) = pos(
                 f,
-                r - if major && big {
-                    7
-                } else if major {
-                    5
+                r - if major {
+                    if big {
+                        6
+                    } else {
+                        5
+                    }
                 } else {
                     3
                 },
@@ -119,181 +124,309 @@ impl Art {
             } else if major {
                 11
             } else {
-                10
+                6
             };
             self.line(u, v, a, b, ink);
-            if major && big && (tach || i % 10 == 0) {
-                let (a, b) = pos(f, r - 10);
+            if big && i % (if tach { 8 } else { 12 }) == 0 {
+                let (a, b) = pos(f, r - if tach { 10 } else { 12 });
                 self.label(
                     a,
                     b - 2,
-                    &(if tach { i / 5 } else { i * 6 }).to_string(),
+                    &(if tach { i / 4 } else { i / 12 * 100 }).to_string(),
                     ink,
                 );
             }
         }
         if big {
-            self.label(x, y - 9, if tach { "X1000" } else { "KMH" }, 10)
+            self.label(x, y + 12, if tach { "X1000" } else { "KMH" }, 7);
         }
         let (u, v) = pos(value, r - 5);
-        let (a, b) = pos(value, -4);
-        self.line(a, b + 1, u, v + 1, 14);
-        self.line(a, b, u, v, 13);
+        let (a, b) = pos(value, -3);
+        self.line(a, b + 1, u, v + 1, 1);
+        self.line(a, b, u, v, 11);
         self.line(x, y, (x + u) / 2, (y + v) / 2, 12);
-        self.disc(x, y, if big { 3 } else { 1 }, 1);
+        self.disc(x, y, if big { 2 } else { 1 }, 1);
         self.dot(x, y - 1, 7);
+    }
+
+    fn switches(&mut self, x: i32, top: i32, right: bool) {
+        self.bar(x - 2, top - 2, 20, 45, 5);
+        self.bar(x - 1, top - 2, 19, 44, 1);
+        for i in 0..3 {
+            let y = top + 14 * i;
+            self.bar(x, y, 16, 12, 2);
+            self.bar(x + 1, y, 14, 10, 4);
+            self.bar(x + 1, y, 14, 1, 6);
+            self.bar(x + 1, y + 7, 14, 3, 3);
+            let ink = if i == 2 { 6 } else { 7 };
+            if right && i == 0 {
+                self.line(x + 5, y + 7, x + 8, y + 2, ink);
+                self.line(x + 8, y + 2, x + 11, y + 7, ink);
+                self.bar(x + 5, y + 7, 7, 1, ink);
+            } else if i == 2 {
+                self.bar(x + 4, y + 3, 8, 5, ink);
+                self.bar(x + 5, y + 4, 6, 3, 4);
+                for k in [6, 8, 10] {
+                    self.bar(x + k, y + 4, 1, 3, ink);
+                }
+            } else {
+                self.disc(x + 9, y + 5, 2, ink);
+                self.bar(x + 8, y + 4, 3, 3, 4);
+                for j in [3, 5, 7] {
+                    self.line(x + 3, y + j + i, x + 6, y + j, ink)
+                }
+            }
+        }
+    }
+
+    fn trim(&mut self) {
+        // Padded rail over the tan knee panel and the recessed centre stack.
+        for x in 0..320 {
+            let top = 24 - (x - 160i32).abs() / 25;
+            self.bar(x, top, 1, 144, if x < 252 { 9 } else { 10 });
+            self.bar(x, top, 1, 40, 4);
+            self.bar(x, top, 1, 2, 6);
+            self.bar(x, top + 3, 1, 3, 5);
+            self.bar(x, top + 34, 1, 3, 3);
+            self.bar(x, top + 39, 1, 4, 11);
+            self.bar(x, top + 43, 1, 22, 10);
+            if x < 254 {
+                self.bar(x, 89, 1, 31, 8);
+                self.bar(x, 92, 1, 22, 9);
+                self.bar(x, 116, 1, 28, 2);
+                self.bar(x, 120, 1, 24, 1);
+            }
+        }
+        for j in 0..66 {
+            let w = 28 + j / 4;
+            self.bar(0, 78 + j, w, 1, 8);
+            self.bar(0, 78 + j, w - 3, 1, 10);
+            self.dot(w - 4, 78 + j, 11);
+        }
+        for y in 0..24 {
+            let w = 89 - y / 2;
+            self.bar(158 - w, 120 + y, 2 * w, 1, 2);
+            self.bar(163 - w, 120 + y, 2 * w - 10, 1, 1);
+        }
+        // Slanted vent beside the driver.
+        for y in 0..16 {
+            let x = 9 + y / 3;
+            self.bar(x, 91 + y, 23, 1, if y == 15 { 11 } else { 1 });
+            if y % 3 == 1 {
+                self.bar(x + 2, 91 + y, 19, 1, 4);
+            }
+        }
+        self.disc(221, 101, 9, 10);
+        self.disc(221, 101, 8, 8);
+        self.disc(221, 101, 7, 1);
+        self.disc(220, 99, 4, 3);
+        self.bar(218, 98, 5, 1, 6);
+        for j in 0..67 {
+            let x = 257 - j / 13;
+            self.bar(x, 77 + j, 63, 1, 8);
+            self.bar(x + 2, 77 + j, 61, 1, 11);
+            self.bar(x + 4, 77 + j, 59, 1, 10);
+        }
+        self.bar(264, 85, 56, 59, 8);
+        self.bar(265, 86, 55, 58, 2);
+        self.bar(266, 87, 54, 23, 4);
+        self.bar(267, 88, 53, 1, 6);
+        self.bar(268, 91, 36, 6, 2);
+        self.bar(270, 93, 30, 1, 1);
+        self.bar(272, 94, 23, 1, 5);
+        self.bar(306, 91, 12, 6, 3);
+        self.dot(308, 93, 13);
+        for x in (268..316).step_by(7) {
+            self.bar(x, 100, 6, 5, 2);
+            self.bar(x, 100, 6, 1, 6);
+            self.bar(x + 2, 102, 2, 1, 7);
+            self.bar(x, 106, 5, 2, 3);
+        }
+        self.bar(266, 112, 54, 32, 3);
+        for x in [277, 307] {
+            self.disc(x, 128, 10, 1);
+            self.disc(x, 128, 9, if x == 277 { 13 } else { 6 });
+            self.disc(x, 129, 8, 2);
+            self.disc(x, 128, 6, 4);
+            self.line(x, 128, x - 3, 123, 11);
+        }
+    }
+    fn binnacle(&mut self) {
+        for x in 13..307i32 {
+            let d = (x - 160).abs();
+            let corner = (d - 117).max(0);
+            let top = 10 + d * d / 2000 + corner * corner / 49;
+            let bottom = 77 + d * d / 4200 - ((d - 139).max(0)).pow(2) / 8;
+            self.bar(x, top, 1, bottom - top + 4, 8);
+            self.bar(x, top, 1, bottom - top + 2, 1);
+            self.bar(x, top, 1, bottom - top, 3);
+            self.bar(x, top, 1, 1, 7);
+            self.bar(x, top + 1, 1, 2, 6);
+            self.bar(x, top + 3, 1, 2, 5);
+            self.bar(x, top + 5, 1, 3, 4);
+            if d < 136 {
+                self.bar(x, top + 9, 1, bottom - top - 12, 1);
+                self.bar(x, top + 13, 1, bottom - top - 18, 2);
+                self.dot(x, bottom - 2, 4);
+            } else if d < 144 {
+                self.bar(x, top + 5, 1, bottom - top - 7, 4);
+            }
+        }
+        self.switches(29, 35, false);
+        self.switches(275, 34, true);
+        for x in [57, 258] {
+            self.disc(x, 58, 7, 1);
+            self.disc(x, 57, 6, 4);
+            self.disc(x, 57, 5, 3);
+            self.line(x - 1, 54, x + 2, 60, 7);
+        }
+        for x in [94, 222] {
+            self.disc(x, 34, 4, 1);
+            self.disc(x, 34, 3, 5);
+            self.disc(x, 34, 2, 2);
+            self.dot(x, 33, 7);
+        }
+        for (x, c) in [(55, 13), (65, 12), (244, 14), (254, 13), (264, 14)] {
+            self.bar(x - 1, 36, 8, 7, 1);
+            self.bar(x, 37, 6, 5, c);
+            self.bar(x + 1, 38, 4, 1, if c == 13 { 12 } else { 8 });
+        }
+    }
+
+    fn wheel(&mut self) {
+        let cx = 158;
+        // The horizontal arms dip slightly under the padded centre.
+        for j in 0..18 {
+            for i in -90i32..=90 {
+                let y = 84 + j - (i.abs() - 51).max(0) / 4;
+                self.dot(
+                    cx + i,
+                    y,
+                    match j {
+                        0 => 6,
+                        1..=4 => 4,
+                        5..=13 => 3,
+                        14 => 4,
+                        _ => 1,
+                    },
+                );
+            }
+        }
+        self.bar(cx - 12, 118, 25, 26, 1);
+        self.bar(cx - 10, 118, 21, 26, 4);
+        self.bar(cx - 9, 118, 2, 26, 5);
+        for j in 0..56 {
+            let w: i32 = if j < 21 {
+                51
+            } else {
+                11 + (55 - j) * (55 - j) / 30
+            };
+            for i in -w..=w {
+                let y = 73 + j + i * i / 440;
+                let c = if i.abs() == w {
+                    1
+                } else if i.abs() == w - 1 {
+                    3
+                } else {
+                    match j {
+                        0 => 7,
+                        1..=3 => 5,
+                        4..=22 => 4,
+                        23..=52 => 3,
+                        53 => 4,
+                        _ => 1,
+                    }
+                };
+                self.dot(cx + i, y, c);
+            }
+        }
+        for y in 0..144 {
+            for x in 0..320 {
+                let dx = (x - cx) as f32 * 0.93;
+                let dy = y - 96;
+                let r = (dx * dx + (dy * dy) as f32).sqrt() as i32;
+                if (80..=93).contains(&r) {
+                    let lit = dy < -35 || (dx < 0.0 && dy < 16);
+                    let c = match r {
+                        93 => 1,
+                        92 if lit => 7,
+                        91..=92 => 5,
+                        89..=90 if lit => 6,
+                        87..=90 => 4,
+                        84..=86 => 3,
+                        82..=83 => 2,
+                        81 if dy > 10 => 5,
+                        _ => 1,
+                    };
+                    self.dot(x, y, c)
+                }
+            }
+        }
+        for (r, c) in [(13, 1), (12, 6), (11, 1), (10, 12)] {
+            self.disc(cx, 94, r, c)
+        }
+        for j in 0..14 {
+            let w = if j < 9 {
+                j + 1
+            } else {
+                10 - (j - 9) * (j - 9) / 3
+            };
+            self.bar(cx - w, 86 + j, 2 * w + 1, 1, 15);
+        }
+        self.line(cx - 3, 92, cx, 88, 11);
+        self.line(cx, 88, cx + 3, 92, 11);
+        self.bar(cx - 2, 91, 5, 1, 11);
+        self.label(cx, 94, "LOTUS", 11);
     }
 }
 pub fn cockpit(duo: bool, speed: i32, rev: i32) -> Vec<u8> {
     let mut a = Art::new(if duo { 32 } else { 144 });
     let rpm = (1080. + rev as f32 * 5920. / 54.) / 8000.;
+    let velocity = speed as f32 / 300.;
     if duo {
-        for x in 0..320 {
-            let y = 3 + ((x - 160i32).abs() / 40);
-            a.bar(x, y, 1, 32, 3);
-            a.bar(x, y, 1, 1, 6);
-            a.bar(x, y + 2, 1, 22, 1);
-        }
-        for x in [9, 249] {
-            for y in [12, 16, 20, 24] {
-                a.bar(x, y, 62, 1, 4)
+        for x in 0..320i32 {
+            let d = (x - 160).abs();
+            let y = 4 + d * d / 1800;
+            a.bar(x, 16, 1, 16, 10);
+            a.bar(x, 16, 1, 2, 6);
+            if d < 116 {
+                a.bar(x, y, 1, 32, 1);
+                a.dot(x, y, 7);
+                a.dot(x, y + 1, 5);
+                a.bar(x, y + 2, 1, 2, 3);
+                a.bar(x, 30, 1, 2, 4);
             }
         }
-        for x in [109, 210] {
-            a.dial(x, 20, 9, 0.42, false)
+        for x in [52, 259] {
+            for j in 0..3 {
+                a.bar(x, 13 + j * 6, 9, 5, 4);
+                a.bar(x + 3, 15 + j * 6, 3, 1, 7)
+            }
         }
-        a.dial(176, 18, 13, speed as f32 / 300., false);
-        a.dial(144, 18, 13, rpm, true);
-        for x in -51..=51 {
-            let y = 51. - ((51 * 51 - x * x) as f32).sqrt();
+        for x in [76, 238] {
+            a.bar(x, 19, 4, 3, 13);
+            a.bar(x + 5, 19, 4, 3, 14);
+        }
+        for x in [121, 199] {
+            a.dial(x, 22, 7, 0.42, false)
+        }
+        a.dial(144, 19, 12, rpm, true);
+        a.dial(176, 19, 12, velocity, false);
+        for x in -67..=67 {
+            let y = 67. - ((67 * 67 - x * x) as f32).sqrt();
             a.bar(x + 160, y as i32, 1, 4, 2);
             a.dot(x + 160, y as i32, 6)
         }
-        return a.pixels;
-    }
-    // Recessed fascia, stepped highlights and a rolled top edge.
-    for x in 0..320 {
-        let d = (x - 160i32).abs();
-        let top = 6 + d * d / 1700 + ((d - 119).max(0) / 3);
-        a.bar(x, 20, 1, 124, 3);
-        a.bar(x, 20, 1, 2, 6);
-        a.bar(x, 23, 1, 2, 4);
-        a.bar(x, 96 - d / 9, 1, 3, 5);
-        if d < 136 {
-            let h = 96 - d / 10 - top;
-            a.bar(x, top, 1, h, 2);
-            a.bar(x, top, 1, 1, 7);
-            a.bar(x, top + 1, 1, 2, 5);
-            a.bar(x, top + 3, 1, 3, 4);
-            a.bar(x, top + 6, 1, 3, 3);
-            if d < 126 {
-                a.bar(x, top + 10, 1, h - 14, 1);
-                a.dot(x, top + h - 3, 4)
-            }
+    } else {
+        a.trim();
+        a.binnacle();
+        for (x, y, v) in [(90, 60, 0.42), (158, 34, 0.29), (226, 60, 0.61)] {
+            a.dial(x, y, 11, v, false)
         }
+        a.dial(124, 48, 24, rpm, true);
+        a.dial(192, 48, 24, velocity, false);
+        a.wheel();
     }
-    for x in [0, 298] {
-        for j in 0..10 {
-            a.bar(x, 44 + j * 4, 22, 3, 1);
-            a.bar(x, 47 + j * 4, 22, 1, 5)
-        }
-    }
-    for x in [38, 267] {
-        a.bar(x - 2, 31, 19, 44, 4);
-        for k in 0..3 {
-            let y = 32 + 14 * k;
-            a.bar(x - 1, y, 17, 14, 1);
-            a.bar(x, y + 1, 15, 10, 3);
-            a.bar(x, y + 1, 15, 1, 5);
-            a.bar(x + 5, y + 5, 5, 2, if x == 267 && k == 1 { 13 } else { 6 });
-        }
-    }
-    for (x, value) in [(84, 0.44), (235, 0.56)] {
-        a.dial(x, 68, 10, value, false);
-    }
-    a.dial(193, 53, 32, speed as f32 / 300., false);
-    a.dial(126, 53, 32, rpm, true);
-    // Two side spokes join a wide, tapered pad. The third spoke continues
-    // below the hub. Draw the leather rim over the joins.
-    for j in 0..21 {
-        for i in -99i32..=99 {
-            let y = 87 + j - (i.abs() - 50).max(0) / 4;
-            a.dot(
-                160 + i,
-                y,
-                match j {
-                    0 => 6,
-                    1..=4 => 4,
-                    5..=15 => 3,
-                    16 => 4,
-                    _ => 1,
-                },
-            );
-        }
-    }
-    a.bar(147, 111, 27, 33, 1);
-    a.bar(150, 111, 21, 33, 3);
-    for j in 0..56 {
-        let w: i32 = match j {
-            0..=17 => 55,
-            18..=44 => 55 - (j - 17) * 3 / 2,
-            _ => 14,
-        };
-        for i in -w..=w {
-            let y = 80 + j + i * i / 420;
-            let c = if i.abs() >= w - 1 {
-                1
-            } else if i.abs() == w - 2 {
-                4
-            } else {
-                match j {
-                    0 => 7,
-                    1 => 5,
-                    2..=6 => 4,
-                    7..=30 => 3,
-                    31..=53 => 2,
-                    _ => 1,
-                }
-            };
-            a.dot(160 + i, y, c);
-        }
-    }
-    for y in 0..144 {
-        for x in 0..320 {
-            let dx = x - 160i32;
-            let dy = y - 115;
-            let r = ((dx * dx + dy * dy) as f32).sqrt() as i32;
-            if (101..=114).contains(&r) {
-                let lit = dy < -45;
-                let c = match r {
-                    114 => 1,
-                    113 if lit => 7,
-                    112..=113 => 5,
-                    110..=111 if lit => 6,
-                    108..=111 => 4,
-                    104..=107 => 3,
-                    102..=103 => 2,
-                    _ => 1,
-                };
-                a.dot(x, y, c)
-            }
-        }
-    }
-    for (r, c) in [(15, 1), (14, 5), (13, 11), (12, 12)] {
-        a.disc(160, 104, r, c)
-    }
-    for j in 0..16 {
-        let w = if j < 10 {
-            j + 1
-        } else {
-            11 - (j - 10) * (j - 10) / 4
-        };
-        a.bar(160 - w, 95 + j, 2 * w + 1, 1, 15);
-    }
-    a.line(157, 101, 160, 97, 11);
-    a.line(160, 97, 163, 101, 11);
-    a.bar(158, 100, 5, 1, 11);
-    a.label(160, 104, "LOTUS", 11);
     a.pixels
 }
 

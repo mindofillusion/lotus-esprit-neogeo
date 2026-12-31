@@ -12,7 +12,13 @@ Le 68000 lit deux tables d’accélération et de décélération par pas de 20 
 
 Les caméras 3 et 4 utilisent en solo la projection du haut de l’écran partagé. La profondeur de référence vaut 40 et l’horizon de base se trouve à la ligne 68. Le relief et les poses basses du trafic sont communs. Les 224 lignes en solo accueillent la vue et le premier plan. La vérification compare les pixels des lignes 16 à 39 et 48 à 79 pour les mêmes positions de voitures, sur trois profils de route, de jour et de nuit. Les lignes du décompte et de l’interface sont exclues.
 
-Le [capot issu du modèle](../docs/Sketchfab.md) descend jusqu’à l’essuie-glace. Sur le circuit 25, les blocs relevés et la palette nocturne remplacent la carrosserie de jour. Le [combiné](../src/panel.rs) place le régime à gauche et la vitesse à droite. Les deux aiguilles se mettent à jour séparément, y compris au changement de rapport. Les deux petits cadrans sont décoratifs.
+Le [capot issu du modèle](../docs/Sketchfab.md) descend jusqu’à l’essuie-glace. Sur le circuit 25, les blocs relevés et la palette nocturne remplacent la carrosserie de jour. Le [combiné](../src/panel.rs) place le régime à gauche et la vitesse à droite. Les deux aiguilles se mettent à jour séparément, y compris au changement de rapport. La variante du combiné reprend une casquette allongée, deux rangées de trois interrupteurs et les garnitures beiges. Les trois cadrans auxiliaires en solo, les deux en duo et les témoins latéraux sont décoratifs.
+
+| [Combiné de jour](../docs/neo/cluster-0814.png) | [Vue de nuit à deux](../docs/neo/duo-0814.png) |
+| --- | --- |
+| ![Cockpit en solo](../docs/neo/cluster-0814.png) | ![Capot et cockpit](../docs/neo/duo-0814.png) |
+
+Les résultats ci-dessous concernent la ROM 0.8.14 initiale. La variante du combiné change les tuiles et la palette 6. Sur les trois séquences `windscreen` de 2 280 images au total, les lignes au-dessus du combiné et les sorties audio restent identiques à la ROM initiale.
 
 Le [module de projection IR68](ir68/README.md) éclaire la chaussée en Capot et Cockpit. Les deux empreintes oblongues se recouvrent en profondeur. Les deux rangées de tuiles sous les montagnes portent leur trame, après le dessin de la route et avant le trafic. Le défilement du ciel et du relief reste indépendant. Les autres caméras conservent leurs masques. La banque C occupe 32 969 472 octets après compression sur 33 554 432 disponibles.
 
