@@ -4,7 +4,7 @@ Le module [ground_light](ground_light.rs) d’`ir68_3d` calcule l’empreinte de
 
 ## Intégration dans un autre jeu
 
-Dans l’atelier, le fichier se place à côté de `port/ir68_3d/lib.rs`, qui exporte `pub mod ground_light;`. La copie intégrée au jeu permet aussi de vérifier la projection sur un poste sans l’atelier.
+Le [guide du module public IR68](https://github.com/mindofillusion/ir68/blob/7ea45fa44e6a3498849db7a33590f82d9e41353f/neogeo/port/ir68_3d/ground_light.md) décrit le précalcul sur l’hôte et le choix d’une variante sur 68000. L’atelier exporte `ir68_3d::ground_light`. Le [script de construction](../build.sh) l’utilise lorsque le fichier installé est identique à la copie de cette version. Sinon, il compile la copie embarquée pour conserver le même rendu avec les ateliers plus anciens.
 
 ~~~rust
 use ir68_3d::ground_light::{Atlas, bake::{Camera, Source}};

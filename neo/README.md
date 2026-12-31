@@ -2,7 +2,7 @@
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
 
-## Volant et bordures · variante 0.8.14
+## Volant et bordures · ROM publiée 0.8.14
 
 ![Volant à gauche, au centre et à droite](../docs/neo/steering.png)
 
@@ -14,7 +14,13 @@ Le seuil de ralentissement hors piste reste fixé à 108 unités de décalage du
 
 Le [test de conduite sous Geolith](../docs/neo/steering.log) reproduit les deux bas-côtés, le choc arrière et le frottement latéral en solo et en duo. Les deux vues donnent les mêmes mesures aux pas échantillonnés. La vérification [Poursuite contre Cockpit](../docs/neo/chase-cockpit.csv) sous Musashi compare les deux états de course après chaque rafraîchissement, en excluant seulement les octets de caméra. Sur 33 circuits par mode, aucun écart en 166 752 rafraîchissements. Les colonnes `old` et `new` désignent ici la poursuite et le cockpit respectivement. Le [contrôle IR68](../docs/neo/steering-ir68.csv) compare séparément code générique et optimisé avec les mêmes vues, palettes et mémoire vidéo.
 
+Sur les 66 courses du contrôle IR68, aucun écart en 166 707 rafraîchissements. Les pics de la version optimisée atteignent 185 898 cycles en solo et 194 230 en duo.
+
 Geolith atteint en moyenne 49,996 images/s en solo et 49,946 en duo pendant les courses avec changements de caméra. La moyenne inclut les baisses de débit ponctuelles. Ces mesures concernent l’émulation.
+
+Journaux de la version publiée · [Solo](../docs/neo/solo-steering.log) · [Duo](../docs/neo/duo-steering.log) · [Phares de nuit](../docs/neo/night-steering.log) · [Vidéo comparative au ralenti, sans son](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-0.8.14-Volant-et-contacts.mp4)
+
+La ROM de 35 917 824 octets porte l’empreinte SHA-256 `57fda27ff291a3558f01da84bee4d7d725a012386fd393d2bbf9ea7b2383bb3d`. Les mesures historiques ci-dessous documentent les étapes de développement.
 
 ~~~bash
 python3 neo/test.py steering dense
@@ -65,7 +71,7 @@ La fenêtre de 60 rafraîchissements la plus lente présente 42 changements en d
 
 ## Son moteur · 0.8.13
 
-Le [pilote Z80](engine.asm) de 1 572 octets, tables comprises exploite la synthèse FM et le bruit du [YM2610](https://wiki.neogeodev.org/index.php?title=YM2610_registers). L’[extrait de la Lotus Esprit Turbo SE de 1990](https://www.prosoundeffects.com/sound-effects/PSE_ODY5/f7KIg/1990-lotus-esprit-turbo-se-cu-start-02) a servi à situer les harmoniques et la montée du moteur. La ROM ne contient aucun enregistrement. La zone V1 de 1 Mio est entièrement nulle et V2 est vide.
+Le [pilote Z80](engine.asm) de 1 572 octets, tables comprises, exploite la synthèse FM et le bruit du [YM2610](https://wiki.neogeodev.org/index.php?title=YM2610_registers). L’[extrait de la Lotus Esprit Turbo SE de 1990](https://www.prosoundeffects.com/sound-effects/PSE_ODY5/f7KIg/1990-lotus-esprit-turbo-se-cu-start-02) a servi à situer les harmoniques et la montée du moteur. La ROM ne contient aucun enregistrement. La zone V1 de 1 Mio est entièrement nulle et V2 est vide.
 
 Le 68000 écrit une consigne d’un octet par retour vertical au port `0x320000`. En duo il alterne entre les deux pilotes. Le pilote reprend le protocole de démarrage et de changement de slot d’audio68. Le temporisateur B du YM2610 cadence le lissage à environ 193 Hz. Chaque pilote dispose de deux voies FM et d’un réglage de bruit SSG. La partie FM du joueur 1 se place à gauche et celle du joueur 2 à droite en duo. Les deux sorties reçoivent le même moteur en solo. Les adversaires restent silencieux.
 
