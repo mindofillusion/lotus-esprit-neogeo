@@ -1,10 +1,12 @@
 # Lotus 0.8.16 · Graphismes, transferts et cadence
 
-La banque graphique passe de **32 420 608 à 11 777 152 octets** avant remplissage, alignement compris. Le fichier `.neo` passe de 35 917 824 à 19 140 608 octets. Les poses, les angles de caméra, les 33 circuits, les éclairages et les palettes sont conservés.
+Entre la 0.8.15 et la 0.8.16, la banque graphique passe de **32 420 608 à 11 777 152 octets** avant remplissage, alignement compris. Le fichier `.neo` passe de 35 917 824 à 19 140 608 octets. Les poses, les angles de caméra, les 33 circuits, les éclairages et les palettes sont conservés.
 
 ![Écran titre 0.8.16](../docs/neo/title-0816.png)
 
 ## Cockpit duo
+
+[0.8.14 à gauche et 0.8.16 à droite](../docs/neo/duo-0814-0816.png) · Geolith, scénario `steering dense duo`, capture `edges-duo3-78.png`. Les sept captures de ce passage donnent les mêmes pixels dans les 80 premières lignes de chaque vue. Les différences concernent les 32 lignes du premier plan.
 
 | Jour · circuit 1 | Nuit · circuit 25 |
 | --- | --- |
@@ -46,7 +48,7 @@ Les graphismes de `direct.bin` correspondent octet par octet au `video.bin` de l
 
 ## Intégration IR68
 
-Le [dictionnaire Rust](ir68/tile_pages.rs) est exposé par `ir68_2d::assets::tile_pages`. Les [routines 68000](codegen/tile_stream68.py) génèrent les transferts SCB1 par table ou par progression linéaire et les plages disjointes de la liste Y. La [passe locale](codegen/race68.py) reconnaît les fonctions par leur corps complet avant spécialisation. Une fonction inconnue conserve le code générique. Les temporisations des écritures suivent les [contraintes d’accès de la VRAM](https://wiki.neogeodev.org/index.php/VRAM#Access_timing).
+Le [guide du dépôt public IR68](https://github.com/mindofillusion/ir68/blob/70090b8dbbb36fa4b53f53b06189f5cd77dd2313/neogeo/port/ir68_2d/tile_pages.md) présente les deux modules et leurs tests. Le [dictionnaire Rust](ir68/tile_pages.rs) est exposé par `ir68_2d::assets::tile_pages`. Les [routines 68000](codegen/tile_stream68.py) génèrent les transferts SCB1 par table ou par progression linéaire et les plages disjointes de la liste Y. La [passe locale](codegen/race68.py) reconnaît les fonctions par leur corps complet avant spécialisation. Une fonction inconnue conserve le code générique. Les temporisations des écritures suivent les [contraintes d’accès de la VRAM](https://wiki.neogeodev.org/index.php/VRAM#Access_timing).
 
 Le script de construction sélectionne les modules identiques de l’atelier ou leurs copies épinglées. La variable facultative `IR68_HOST_PORT` désigne le sous-répertoire `port` complet des bibliothèques hôtes. Le compilateur et les bibliothèques de la cible continuent de venir de `IR68_KIT`. La version de l’atelier local et celle du dépôt IR68 ont produit la même ROM.
 
@@ -72,9 +74,13 @@ Le minimum par bloc non chevauchant de 60 rafraîchissements est de 50 présenta
 
 ## Reproduction
 
-Utiliser des dossiers distincts pour la [version de référence](validation-0815.md), la version générique et la version optimisée. Le témoin utilise les sources de la 0.8.15 (révision locale `27aed46`). Le dossier `../lotus-direct` doit être absent au départ. Construire la version générique avec `IR68_GENERIC=1 bash neo/build.sh`. Installer les prérequis du [guide technique](README.md) et lancer depuis le dossier de la candidate.
+Utiliser des dossiers distincts pour la [version de référence](validation-0815.md), la version générique et la version optimisée. Le témoin utilise les sources de la 0.8.15 ([révision `27aed46`](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/27aed46674a1dc33e79030942a5ebaab48397792)). Les trois dossiers de comparaison sont créés par les commandes ci-dessous. Installer les prérequis du [guide technique](README.md) et lancer depuis le dossier de la candidate.
 
 ~~~sh
+# Depuis un clone Git du jeu avec son historique
+git worktree add --detach ../lotus-0815 27aed46674a1dc33e79030942a5ebaab48397792
+git worktree add --detach ../lotus-generique v0.8.16
+(cd ../lotus-generique && IR68_GENERIC=1 bash neo/build.sh)
 cargo test --locked
 bash neo/build.sh
 python3 neo/check_mvs.py

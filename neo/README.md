@@ -4,7 +4,7 @@
 
 ## Réduction de la banque graphique · 0.8.16
 
-La cartouche utilise deux pages graphiques de 8 Mio. En vue Cockpit duo, deux tuiles partagées prolongent les combinés jusqu’aux bords de l’écran. Les cadrans restent à la même échelle et les deux bases touchent les dernières lignes de chaque vue. Le [rapport de validation](validation-0816.md) décrit le partage des tuiles, les données de circuit conservées, les transferts 68000, les mesures sous Geolith et le contrôle de l’affichage sous Musashi. Les sections suivantes retracent les versions précédentes.
+La cartouche utilise deux pages graphiques de 8 Mio. Le [guide IR68 des pages et transferts vidéo](https://github.com/mindofillusion/ir68/blob/70090b8dbbb36fa4b53f53b06189f5cd77dd2313/neogeo/port/ir68_2d/tile_pages.md) décrit les fonctions réutilisables. En vue Cockpit duo, deux tuiles partagées prolongent les combinés jusqu’aux bords de l’écran. Les cadrans restent à la même échelle et les deux bases touchent les dernières lignes de chaque vue. Le [rapport de validation](validation-0816.md) décrit le partage des tuiles, les données de circuit conservées, les transferts 68000, les mesures sous Geolith et le contrôle de l’affichage sous Musashi. Les sections suivantes retracent les versions précédentes.
 
 ## Cockpit duo · 0.8.15
 
@@ -28,7 +28,7 @@ Sur les 66 courses du contrôle IR68, aucun écart en 166 707 rafraîchissements
 
 Geolith atteint en moyenne 49,996 images/s en solo et 49,946 en duo pendant les courses avec changements de caméra. La moyenne inclut les baisses de débit ponctuelles. Ces mesures concernent l’émulation.
 
-Journaux de la version publiée · [Solo](../docs/neo/solo-steering.log) · [Duo](../docs/neo/duo-steering.log) · [Phares de nuit](../docs/neo/night-steering.log) · [Vidéo comparative au ralenti, sans son](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-0.8.14-Volant-et-contacts.mp4)
+Journaux de la 0.8.14 · [Solo](../docs/neo/solo-steering.log) · [Duo](../docs/neo/duo-steering.log) · [Phares de nuit](../docs/neo/night-steering.log) · [Vidéo comparative au ralenti, sans son](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-0.8.14-Volant-et-contacts.mp4)
 
 La ROM de 35 917 824 octets porte l’empreinte SHA-256 `57fda27ff291a3558f01da84bee4d7d725a012386fd393d2bbf9ea7b2383bb3d`. Les mesures historiques ci-dessous documentent les étapes de développement.
 
@@ -299,7 +299,7 @@ Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.s
 
 ## Organisation
 
-- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M contient le pilote Z80. V1 reste vide. Les graphismes occupent 30 132 480 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
+- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M contient le pilote Z80. V1 reste vide. Les graphismes occupent 11 777 152 octets avant remplissage à 16 Mio. Le fichier .neo mesure 19 140 608 octets avec l’en-tête.
 - [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 446 poses comprennent 1 428 vues du trafic et de la poursuite, ainsi que 18 vues Arcade. Le découpage conserve 5 456 colonnes sur 10 122. La déduplication ramène les 30 366 tuiles initiales à 10 469. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
 - Les circuits conservent 256 échantillons physiques et utilisent 1 024 positions de caméra par tour. La projection de route en Rust combine 23 courbures par symétrie, 17 positions latérales avec défilement au pixel et 8 phases de marquage obtenues avec 4 motifs et 2 palettes. L’horizon nominal passe de la ligne 96 sur 224 en solo à la ligne 68 sur 112 en duo.
 - Le ciel dessiné par le moteur graphique et les silhouettes de montagnes sont deux plans distincts. La fonction de parallaxe de la bibliothèque ir68_portal, exposée dans ir68_2d, calcule à la construction le décalage sur 320 pixels pour un panorama de 960 pixels. La fermeture du tour est répartie sur les 1 024 échantillons.

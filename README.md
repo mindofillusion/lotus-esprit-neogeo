@@ -2,25 +2,37 @@
 
 **Neo Geo · Rust et IR68**
 
-## Version locale 0.8.16
+## Version 0.8.16
 
-IR68 partage les tuiles de route, les éclairages embarqués et les ciels. La banque C occupe 11,23 Mio utiles sur 16 Mio. En émulation, les moyennes sur les 33 circuits atteignent 49,996 images/s en solo et 50,005 en duo avec changements de caméra.
-
-Les deux combinés touchent le bas de chaque vue. Une même bande gris bleuté et beige prolonge le tableau de bord des deux côtés.
-
-![Cockpit en duo](docs/neo/cockpit-duo-0816.png)
-
-[Mesures, contrôle du rendu et guide de reproduction](neo/validation-0816.md) · [Cockpit duo de la 0.8.15](neo/validation-0815.md)
-
-## Version publique 0.8.14
-
-[**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-the-tribute.neo) · [ROM et sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-the-tribute-0.8.14-NeoGeo.zip) · [Sources seules](https://github.com/mindofillusion/lotus-esprit-neogeo/archive/refs/tags/v0.8.14.zip) · [SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/SHA256SUMS.txt) · [Guide technique](neo/README.md)
+[**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/Lotus-the-tribute.neo) · [ROM et sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/Lotus-the-tribute-0.8.16-NeoGeo.zip) · [Sources seules](https://github.com/mindofillusion/lotus-esprit-neogeo/archive/refs/tags/v0.8.16.zip) · [SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/SHA256SUMS.txt) · [Guide technique](neo/README.md)
 
 33 circuits, 20 voitures et deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote dispose de 320 × 112 pixels et choisit sa caméra avec **C**.
 
-| Écran titre | Circuit 01 | Circuit 04 à deux |
+| Écran titre | Circuit 01 en solo | Circuit 25 en duo |
 | --- | --- | --- |
-| ![Titre 0.8.14](docs/neo/title.png) | ![Course en solo](docs/neo/race1.png) | ![Deux joueurs](docs/neo/duel4.png) |
+| ![Titre 0.8.16](docs/neo/title-0816.png) | ![Course en solo](docs/neo/race1.png) | ![Cockpits de nuit](docs/neo/night-duo-0816.png) |
+
+## Cockpit duo · de la 0.8.14 à la 0.8.16
+
+**À gauche, la 0.8.14. À droite, la 0.8.16.** Les deux pilotes roulent à 130 km/h au même endroit sur le circuit 01. Le combiné reprend les proportions du solo à 40 %, avec cinq cadrans et deux rangées de boutons. Il touche le bas de chaque vue. Le volant animé reste en solo.
+
+![Comparaison des deux versions à 130 km/h](docs/neo/duo-0814-0816.png)
+
+Sur le circuit 08, l’essai intermédiaire avec le combiné seul figure à gauche et le résultat publié à droite. Deux tuiles occupent **256 octets** et prolongent le tableau de bord des quatre côtés.
+
+![Essai sans garnitures et résultat final](docs/neo/duo-comparatif-0816.png)
+
+## Mémoire et cadence
+
+[IR68](https://github.com/mindofillusion/ir68/blob/70090b8dbbb36fa4b53f53b06189f5cd77dd2313/neogeo/port/ir68_2d/tile_pages.md) partage les tuiles de route, les éclairages embarqués et les ciels. La banque graphique passe de **32 à 16 Mio** avec 11 777 152 octets utilisés. La ROM passe de 35 917 824 à 19 140 608 octets. Le contrôle de capacité MVS est logiciel. La cartouche reste à tester sur matériel réel.
+
+| Geolith MVS · 33 circuits par série | Moyenne |
+| --- | ---: |
+| [Solo](docs/neo/solo-0816.log) | 49,996 images/s |
+| [Duo avec changements de caméra](docs/neo/duo-0816.log) | 50,005 images/s |
+| [Duo avec les deux cockpits](docs/neo/fixed-0816.log) | 50,006 images/s |
+
+Les moyennes incluent les baisses ponctuelles. [Comparaison des tuiles, gestion de la mémoire et protocole de mesure](neo/validation-0816.md)
 
 ## Capot et Cockpit · de la 0.8.12 à la 0.8.14
 
@@ -31,11 +43,11 @@ Les deux vues embarquées reprennent en solo la hauteur de caméra du premier jo
 | Capot | ![Ancien capot](docs/neo/hood-0812.png) | ![Capot plongeant avec grilles](docs/neo/solo-hood.png) |
 | Cockpit | ![Ancien combiné](docs/neo/cockpit-0812.png) | ![Combiné à aiguilles et volant mobile](docs/neo/solo-cockpit.png) |
 
-Le volant de chaque pilote suit le braquage sur neuf positions, de −24° à +24°. Le compte-tours et le compteur de vitesse ont chacun leur aiguille. En duo, le repère jaune reste visible sur le haut de la jante.
+Dans la 0.8.14, le volant de chaque pilote suit le braquage sur neuf positions, de −24° à +24°. Le compte-tours et le compteur de vitesse ont chacun leur aiguille. En duo, le repère jaune reste visible sur le haut de la jante.
 
 ![Braquage à gauche, en ligne droite et à droite](docs/neo/steering.png)
 
-## Bordures et contacts dans les deux vues
+## Bordures et contacts dans les deux vues · 0.8.14
 
 Chaque paire montre le même instant en Poursuite à gauche et en Cockpit à droite. La limite extérieure de la bordure tient compte de la demi-largeur de la voiture. Les contacts conservent les mêmes trapèzes orientés dans toutes les vues.
 
@@ -57,7 +69,7 @@ De nuit, le capot s’assombrit et les phares se relèvent. Les deux faisceaux s
 
 | Capot de nuit · circuit 25 | Capot en duo | Cockpit en duo |
 | --- | --- | --- |
-| ![Phares relevés](docs/neo/lamps-0814.png) | ![Capot du joueur 1](docs/neo/two-hood.png) | ![Combiné compact du joueur 1](docs/neo/two-cockpit.png) |
+| ![Phares relevés](docs/neo/lamps-0814.png) | ![Capot du joueur 1](docs/neo/two-hood.png) | ![Combinés du circuit 01](docs/neo/cockpit-duo-0816.png) |
 
 Les vingt voitures utilisent les cinq rapports de la Turbo SE et ses courbes de couple et de puissance pour calculer leur accélération. Pour chaque pilote, le YM2610 synthétise le quatre-cylindres, le sifflement du turbo et le souffle au lever de pied. Aucun son moteur échantillonné dans la cartouche. La musique en course est prévue pour une prochaine étape.
 
