@@ -107,21 +107,46 @@ pub fn export_neo(out: &std::path::Path) {
         a.tiles(320, h + 16, &panel::bonnet(duo, false));
         a.mark(&format!("OPEN{suffix}"));
         a.tiles(320, h + 16, &panel::bonnet(duo, true));
+        // A wheel position and either dial can change independently. Share
+        // identical 16x16 tiles in solo instead of duplicating whole panels.
+        let mut unique = std::collections::HashMap::<[u8; 128], u16>::new();
+        let mut mapping = Vec::new();
         let mut strip = |label: &str, x: usize, width: usize, count: i32| {
-            a.mark(&format!("{label}{suffix}"));
-            for step in 0..count {
-                let frame = panel::cockpit(duo, step * 4, step);
-                let pixels: Vec<_> = frame
-                    .chunks_exact(320)
-                    .flat_map(|row| row[x..x + width].iter().copied())
-                    .collect();
-                a.tiles(width, h, &pixels);
+            if duo {
+                a.mark(&format!("{label}_DUO"));
+            }
+            let last = if duo && count == 1 { 1 } else { 9 };
+            for pose in 0..last {
+                for step in 0..count {
+                    let frame = panel::cockpit(duo, (step * 4).min(232), step.min(54), pose - 4);
+                    let pixels: Vec<_> = frame
+                        .chunks_exact(320)
+                        .flat_map(|row| row[x..x + width].iter().copied())
+                        .collect();
+                    let start = a.c.len();
+                    a.tiles(width, h, &pixels);
+                    if !duo {
+                        let tiles = a.c.split_off(start);
+                        for bytes in tiles.chunks_exact(128) {
+                            let id = unique.entry(bytes.try_into().unwrap()).or_insert_with(|| {
+                                let id = u16::try_from(a.c.len() / 128).unwrap();
+                                a.c.extend_from_slice(bytes);
+                                id
+                            });
+                            mapping.extend_from_slice(&id.to_be_bytes());
+                        }
+                    }
+                }
             }
         };
         strip("LEFT_TRIM", 0, side, 1);
         strip("TACH", side, w, 55);
         strip("SPEEDO", 160, w, 59);
         strip("RIGHT_TRIM", 160 + w, side, 1);
+        if !duo {
+            assert_eq!(mapping.len(), 9 * 116 * 45 * 2);
+            std::fs::write(out.join("cockpit.bin"), mapping).unwrap();
+        }
     }
     for j in 0..40 {
         a.palette(j + 8, &rear::palette(j % 20, j >= 20));
@@ -321,7 +346,7 @@ pub fn export_neo(out: &std::path::Path) {
                         let row = &mut surface[y as usize * 336..][..336];
                         let d = (y * 128 + depth / 2) / depth;
                         let s = 128 - d;
-                        let half = 6 + d * 3 / 2;
+                        let half = body::road_half_width(d);
                         let cx = 168 - lane * d / 8 + (bend * s * s + 1024) / 2048;
                         // Equal lengths in world space compress into the horizon.
                         let z = 9216 / (d + 2) + 16 * phase;

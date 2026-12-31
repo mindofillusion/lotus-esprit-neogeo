@@ -1,0 +1,39 @@
+297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+edges-solo0 29 snapshots, both verges
+878 edges-solo3-18 (1, 0, 1, 164, 20, 0, 0, 0) (121, -60, 131, -4, 3, 0, 0, 0) 0
+904 edges-solo3-44 (1, 0, 1, 186, 16, 0, 0, 0) (302, -130, 130, -3, 3, 0, 0, 0) 0
+911 edges-solo3-51 (1, 0, 1, 192, 16, 0, 0, 0) (351, -130, 128, 0, 3, 0, 0, 0) 0
+938 edges-solo3-78 (1, 0, 1, 215, 24, 0, 0, 0) (535, -38, 130, 4, 3, 0, 0, 0) 0
+980 edges-solo3-120 (1, 0, 1, 250, 24, 0, 0, 0) (827, 102, 137, 4, 3, 0, 0, 0) 0
+993 edges-solo3-133 (1, 0, 1, 261, 16, 0, 0, 0) (921, 130, 135, 1, 3, 0, 0, 0) 0
+1042 edges-solo3-182 (1, 0, 1, 303, 16, 0, 0, 0) (1276, -2, 139, 0, 3, 0, 0, 0) 0
+edges-solo3 29 snapshots, both verges
+rear-solo0 14 snapshots, contact 168 (217, 0, 86, 0, 0, 24, 0, 0) (265, -32, 98, 0, 0, 0, 0, 0)
+rear-solo3 14 snapshots, contact 168 (217, 0, 86, 0, 3, 24, 0, 0) (265, -32, 98, 0, 3, 0, 0, 0)
+side-solo0 14 snapshots, contact 163 (103, -73, 114, 4, 0, 21, 0, 0) (112, 0, 121, 0, 0, 0, 0, 0)
+side-solo3 14 snapshots, contact 163 (103, -73, 114, 4, 3, 21, 0, 0) (112, 0, 121, 0, 3, 0, 0, 0)
+PASS: identical trajectories, speeds, steering and contacts 48
+297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+edges-duo0 29 snapshots, both verges
+890 edges-duo3-18 (1, 0, 2, 164, 20, 24, 0, 0) (121, -60, 131, -4, 3, 0, 0, 0) 0
+916 edges-duo3-44 (1, 0, 2, 186, 16, 16, 0, 0) (302, -130, 130, -3, 3, 0, 0, 0) 0
+923 edges-duo3-51 (1, 0, 2, 192, 16, 16, 0, 0) (351, -130, 128, 0, 3, 0, 0, 0) 0
+950 edges-duo3-78 (1, 0, 2, 215, 24, 20, 0, 0) (526, -42, 130, 4, 3, 0, 0, 0) 0
+992 edges-duo3-120 (1, 0, 2, 250, 24, 20, 0, 0) (827, 102, 137, 4, 3, 0, 0, 0) 0
+1005 edges-duo3-133 (1, 0, 2, 261, 16, 16, 0, 0) (921, 130, 135, 1, 3, 0, 0, 0) 0
+1054 edges-duo3-182 (1, 0, 2, 303, 16, 16, 0, 0) (1267, -2, 139, 0, 3, 0, 0, 0) 0
+edges-duo3 29 snapshots, both verges
+rear-duo0 14 snapshots, contact 168 (217, 0, 86, 0, 0, 24, 0, 0) (265, 0, 98, 0, 0, 0, 0, 0)
+rear-duo3 14 snapshots, contact 168 (217, 0, 86, 0, 3, 24, 0, 0) (265, 0, 98, 0, 3, 0, 0, 0)
+side-duo0 14 snapshots, contact 157 (58, -102, 112, 4, 0, 23, 0, 0) (67, -20, 119, -4, 0, 0, 0, 0)
+side-duo3 14 snapshots, contact 157 (58, -102, 112, 4, 3, 23, 0, 0) (67, -20, 119, -4, 3, 0, 0, 0)
+PASS: identical trajectories, speeds, steering and contacts 66
+target/neo/Lotus-the-tribute.neo: OK
+duo flips 760 fps 49.979 peak 91
+SUCCESS 84517 93
+SUCCESS 84514 69
+Counter({'pairs': 70747, 'frames': 12198}) []
+Counter({'pairs': 74530, 'frames': 12648}) []
+33 82854 69990 49.9964
+33 82845 69912 49.9461
+57fda27ff291a3558f01da84bee4d7d725a012386fd393d2bbf9ea7b2383bb3d  target/neo/Lotus-the-tribute.neo

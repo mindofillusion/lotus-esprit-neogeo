@@ -503,7 +503,7 @@ unsafe extern "C" fn drive<const AI: bool>(i: u16, key: u16, edge: u16) {
     let braking = !ai && key & 32 != 0;
     let step = if braking {
         motor::BRAKE + *motor::COAST.get_unchecked(index)
-    } else if (p.x + 108) as u16 > 216 && p.speed > 68 {
+    } else if (p.x + body::ON_ROAD) as u16 > (2 * body::ON_ROAD) as u16 && p.speed > 68 {
         motor::GRASS
     } else if push {
         *motor::ACCEL.get_unchecked(index)
@@ -582,7 +582,7 @@ static WIDTHS: [u8; 9 * 9 * 96] = {
             (i % 96) as i16 - 48,
             (i / 864) as i16 - 4,
             ((i / 96) % 9) as i16 - 4,
-            72,
+            body::WIDTH,
         ) as u8;
         i += 1;
     }
@@ -856,6 +856,22 @@ unsafe extern "C" fn position(id: u16) -> u16 {
     }
     *slot
 }
+// Four sections of five columns by nine tiles, baked with the steering
+// wheel in place. All tiles are in bank 0 before the compressed cars.
+static COCKPIT: Words<{ 9 * 116 * 45 * 2 }> = Words(*include_bytes!("cockpit.bin"));
+#[inline(never)]
+unsafe fn cockpit_section(frame: u16, mut at: u16) {
+    let mut tile = COCKPIT.0.as_ptr().cast::<u16>().add(frame as usize * 45);
+    for _ in 0..5 {
+        addr(at);
+        for offset in 0..9 {
+            put(*tile.add(offset));
+            put(0x600);
+        }
+        tile = tile.add(9);
+        at += 64;
+    }
+}
 // Both forward cameras share the first 112 scanlines of player one's
 // projection. Solo uses the remaining lines for the car interior.
 #[inline(never)]
@@ -880,30 +896,42 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
         motor::instrument(p.speed, gas) & 255
     };
     let speed = (p.speed as u16 + 2) >> 2;
+    let pose = (p.steer + 4) as u16;
+    // Keep the entire chain on the same twenty sprite columns, even on lock.
+    let first = FIRST + PAGE - 1;
+    let list = core::ptr::addr_of_mut!(YLIST)
+        .cast::<u16>()
+        .add((FIRST - 1) as usize);
+    *list = ((504 - top) as u16) << 7 | h;
+    for i in 1..20 {
+        *list.add(i) = 64;
+    }
+    FIRST += 20;
+    addr(0x8400 + first);
+    put(0);
+    let at = first << 6;
     if duo {
-        // All twenty strips are chained. Change only the tile source at
-        // the two dials, leaving the SCB3 and SCB4 chain uninterrupted.
-        let first = FIRST + PAGE - 1;
-        let list = core::ptr::addr_of_mut!(YLIST)
-            .cast::<u16>()
-            .add((FIRST - 1) as usize);
-        *list = ((504 - top) as u16) << 7 | 2;
-        for i in 1..20 {
-            *list.add(i) = 64;
-        }
-        FIRST += 20;
-        addr(0x8400 + first);
-        put(0);
-        let at = first << 6;
         upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at, 8, 2);
-        upload::<2>(TACH_DUO as u16 + rev * 4, 0x600, at + 512, 2, 2);
-        upload::<2>(SPEEDO_DUO as u16 + speed * 4, 0x600, at + 640, 2, 2);
+        upload::<2>(
+            TACH_DUO as u16 + (pose * 55 + rev) * 4,
+            0x600,
+            at + 512,
+            2,
+            2,
+        );
+        upload::<2>(
+            SPEEDO_DUO as u16 + (pose * 59 + speed) * 4,
+            0x600,
+            at + 640,
+            2,
+            2,
+        );
         upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 8, 2);
     } else {
-        draw(LEFT_TRIM, 6, 0, top, 5, 9);
-        draw(TACH + (rev * 45) as u32, 6, 80, top, 5, 9);
-        draw(SPEEDO + (speed * 45) as u32, 6, 160, top, 5, 9);
-        draw(RIGHT_TRIM, 6, 240, top, 5, 9);
+        cockpit_section(pose, at);
+        cockpit_section(9 + pose * 55 + rev, at + 320);
+        cockpit_section(9 * 56 + pose * 59 + speed, at + 640);
+        cockpit_section(9 * 115 + pose, at + 960);
     }
 }
 unsafe fn render(id: u16) {

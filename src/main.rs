@@ -1,6 +1,6 @@
 //! Offline Neo Geo tile and course compiler. No runtime or windowing library.
 mod art;
-#[cfg(test)]
+#[allow(dead_code)]
 mod body;
 mod boost;
 #[path = "../neo/ir68/ground_light.rs"]

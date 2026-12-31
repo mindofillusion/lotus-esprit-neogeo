@@ -25,11 +25,18 @@ def main():
     parser.add_argument('reference', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--jobs', type=int, default=4)
-    parser.add_argument('--compare-0812', action='store_true',
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--cockpit', action='store_true',
+                      help='Compare race state between chase and cockpit views of the same ROM')
+    mode.add_argument('--compare-0812', action='store_true',
                         help='Allow changes in the 10 solo RPM cells when testing against 0.8.12')
     args = parser.parse_args()
     env = os.environ.copy()
     env.pop('LOTUS_COMPARE_0812', None)
+    env.pop('LOTUS_COMPARE_COCKPIT', None)
+    if args.cockpit:
+        assert args.reference.resolve()==args.candidate.resolve()
+        env['LOTUS_COMPARE_COCKPIT']='1'
     if args.compare_0812:
         env['LOTUS_COMPARE_0812'] = '1'
     base = inputs(args.reference)

@@ -102,12 +102,26 @@ static void advance(Machine *m, unsigned keys) {
     }
     m68k_get_context(m->context);
 }
-static int game, refresh, solo_tachometer;
+static int game, refresh, solo_tachometer, cockpit;
 static void tick(unsigned keys) {
     advance(&reference,keys);
     advance(&candidate,keys);
     if (!game) return; /* The version on the title screen differs. */
     ++refresh;
+    if (cockpit) {
+        // Same ROM, same inputs, only the view selector may differ.
+        // Each camera must preserve the state of all twenty cars.
+        for (int i=0;i<338;i++) {
+            if (i==25 || (i==41 && m68k_read_memory_16(candidate.state+4)==2)) {
+                assert(reference.mem[reference.state+i]==0);
+                assert(candidate.mem[candidate.state+i]==3);
+            } else if (reference.mem[reference.state+i]!=candidate.mem[candidate.state+i]) {
+                fprintf(stderr,"Camera mismatch: frame %d, state byte %d\n",refresh,i);
+                exit(1);
+            }
+        }
+        return;
+    }
     int state=memcmp(reference.mem+reference.state,candidate.mem+candidate.state,338);
     // 0.8.12 -> 0.8.13 only. The dedicated solo RPM bar changed.
     // These ten FIX cells are write-only. Compare everything else as usual.
@@ -142,12 +156,19 @@ int main(int argc,char **argv) {
     assert(m68k_read_memory_16(bus->state)==1);
     assert(m68k_read_memory_16(bus->state+2)==course);
     assert(m68k_read_memory_16(bus->state+4)==1+duo);
-    for (int i=0;i<4;i++) press(duo?0x4040:64);
+    cockpit=getenv("LOTUS_COMPARE_COCKPIT")!=NULL;
+    if (cockpit) {
+        assert(bus==&candidate);
+        m68k_write_memory_16(candidate.state+24,3);
+        if (duo) m68k_write_memory_16(candidate.state+40,3);
+    } else {
+        for (int i=0;i<4;i++) press(duo?0x4040:64);
+    }
     for (int i=0;i<150;i++) tick(duo?0x1010:16);
     for (int k=0;k<4500;k++) {
         int a=bot(0,duo?-44:-5), b=duo?bot(1,44):0;
-        if (k%340==300) a|=64;
-        if (duo && k%302==290) b|=64;
+        if (!cockpit && k%340==300) a|=64;
+        if (!cockpit && duo && k%302==290) b|=64;
         if (k>=220 && k<241) a=32;
         if (k>=370 && k<390) a=24;
         if (k>=390 && k<410) a=20;

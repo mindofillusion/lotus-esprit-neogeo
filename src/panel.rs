@@ -293,7 +293,7 @@ impl Art {
         }
     }
 
-    fn wheel(&mut self) {
+    fn spokes(&mut self) {
         let cx = 158;
         // The horizontal arms dip slightly under the padded centre.
         for j in 0..18 {
@@ -312,9 +312,9 @@ impl Art {
                 );
             }
         }
-        self.bar(cx - 12, 118, 25, 26, 1);
-        self.bar(cx - 10, 118, 21, 26, 4);
-        self.bar(cx - 9, 118, 2, 26, 5);
+        self.bar(cx - 12, 118, 25, 75, 1);
+        self.bar(cx - 10, 118, 21, 75, 4);
+        self.bar(cx - 9, 118, 2, 75, 5);
         for j in 0..56 {
             let w: i32 = if j < 21 {
                 51
@@ -340,28 +340,6 @@ impl Art {
                 self.dot(cx + i, y, c);
             }
         }
-        for y in 0..144 {
-            for x in 0..320 {
-                let dx = (x - cx) as f32 * 0.93;
-                let dy = y - 96;
-                let r = (dx * dx + (dy * dy) as f32).sqrt() as i32;
-                if (80..=93).contains(&r) {
-                    let lit = dy < -35 || (dx < 0.0 && dy < 16);
-                    let c = match r {
-                        93 => 1,
-                        92 if lit => 7,
-                        91..=92 => 5,
-                        89..=90 if lit => 6,
-                        87..=90 => 4,
-                        84..=86 => 3,
-                        82..=83 => 2,
-                        81 if dy > 10 => 5,
-                        _ => 1,
-                    };
-                    self.dot(x, y, c)
-                }
-            }
-        }
         for (r, c) in [(13, 1), (12, 6), (11, 1), (10, 12)] {
             self.disc(cx, 94, r, c)
         }
@@ -378,8 +356,61 @@ impl Art {
         self.bar(cx - 2, 91, 5, 1, 11);
         self.label(cx, 94, "LOTUS", 11);
     }
+    // Sample all three spokes, the pad and the badge around the same pivot.
+    // The light reflected on the leather stays fixed relative to the glass.
+    fn wheel(&mut self, steer: i32) {
+        let mut layer = Self::new(192);
+        layer.spokes();
+        let (sin, cos) = wheel_angle(steer).sin_cos();
+        for y in 0..144i32 {
+            for x in 56..261i32 {
+                let dx = (x - 158) as f32 * 0.93;
+                let dy = (y - 96) as f32;
+                let rr = dx * dx + dy * dy;
+                if rr >= 94. * 94. {
+                    continue;
+                }
+                let u = dx * cos + dy * sin;
+                let v = dy * cos - dx * sin;
+                if rr < 80. * 80. {
+                    let ix = 158 + (u / 0.93).round() as i32;
+                    let iy = 96 + v.round() as i32;
+                    let c = layer.pixels[(iy * 320 + ix) as usize];
+                    if c != 0 {
+                        self.dot(x, y, c)
+                    }
+                } else {
+                    let lit = dy < -35. || (dx < 0. && dy < 16.);
+                    let r = rr.sqrt() as i32;
+                    let c = match r {
+                        93 | 80 => 1,
+                        _ if v < 0. && u.abs() < 3.0 => {
+                            if u.abs() < 1.6 {
+                                12
+                            } else {
+                                8
+                            }
+                        }
+                        92 if lit => 7,
+                        91..=92 => 5,
+                        89..=90 if lit => 6,
+                        87..=90 => 4,
+                        84..=86 => 3,
+                        82..=83 => 2,
+                        81 if dy > 10. => 5,
+                        _ => 1,
+                    };
+                    self.dot(x, y, c);
+                }
+            }
+        }
+    }
 }
-pub fn cockpit(duo: bool, speed: i32, rev: i32) -> Vec<u8> {
+fn wheel_angle(steer: i32) -> f32 {
+    assert!((-4..=4).contains(&steer));
+    (steer as f32 * 6.).to_radians()
+}
+pub fn cockpit(duo: bool, speed: i32, rev: i32, steer: i32) -> Vec<u8> {
     let mut a = Art::new(if duo { 32 } else { 144 });
     let rpm = (1080. + rev as f32 * 5920. / 54.) / 8000.;
     let velocity = speed as f32 / 300.;
@@ -412,10 +443,15 @@ pub fn cockpit(duo: bool, speed: i32, rev: i32) -> Vec<u8> {
         }
         a.dial(144, 19, 12, rpm, true);
         a.dial(176, 19, 12, velocity, false);
+        // Only the upper rim is visible in the 32-line split-screen strip.
+        let index = (65. * wheel_angle(steer).sin()).round() as i32;
         for x in -67..=67 {
             let y = 67. - ((67 * 67 - x * x) as f32).sqrt();
             a.bar(x + 160, y as i32, 1, 4, 2);
-            a.dot(x + 160, y as i32, 6)
+            a.dot(x + 160, y as i32, 6);
+            if (x - index).abs() <= 1 {
+                a.bar(x + 160, y as i32, 1, 4, 12);
+            }
         }
     } else {
         a.trim();
@@ -425,7 +461,7 @@ pub fn cockpit(duo: bool, speed: i32, rev: i32) -> Vec<u8> {
         }
         a.dial(124, 48, 24, rpm, true);
         a.dial(192, 48, 24, velocity, false);
-        a.wheel();
+        a.wheel(steer);
     }
     a.pixels
 }
@@ -497,20 +533,46 @@ mod tests {
         }
     }
     #[test]
+    fn rim_follows_steering() {
+        for duo in [false, true] {
+            let mut last = -1;
+            for steer in -4..=4 {
+                let frame = cockpit(duo, 0, 0, steer);
+                let mut sum = 0;
+                let mut count = 0;
+                for (i, &ink) in frame[..320 * if duo { 10 } else { 24 }].iter().enumerate() {
+                    if ink == 12 {
+                        sum += i % 320;
+                        count += 1;
+                    }
+                }
+                assert!(count > 0);
+                let marker = (sum / count) as i32;
+                assert!(marker > last);
+                if steer == 0 {
+                    assert_eq!(marker, if duo { 160 } else { 158 });
+                }
+                last = marker;
+            }
+        }
+    }
+    #[test]
     fn independent_dials() {
         for duo in [false, true] {
-            let still = cockpit(duo, 0, 0);
-            let tach = cockpit(duo, 0, 54);
-            let speed = cockpit(duo, 228, 0);
-            let width = if duo { 32 } else { 80 };
-            assert_ne!(tach, still);
-            assert_ne!(speed, still);
-            for (i, p) in still.iter().enumerate() {
-                if !(160 - width..160).contains(&(i % 320)) {
-                    assert_eq!(*p, tach[i])
-                }
-                if !(160..160 + width).contains(&(i % 320)) {
-                    assert_eq!(*p, speed[i])
+            for steer in -4..=4 {
+                let still = cockpit(duo, 0, 0, steer);
+                let tach = cockpit(duo, 0, 54, steer);
+                let speed = cockpit(duo, 228, 0, steer);
+                let width = if duo { 32 } else { 80 };
+                assert_ne!(tach, still);
+                assert_ne!(speed, still);
+                for (i, p) in still.iter().enumerate() {
+                    if !(160 - width..160).contains(&(i % 320)) {
+                        assert_eq!(*p, tach[i])
+                    }
+                    if !(160..160 + width).contains(&(i % 320)) {
+                        assert_eq!(*p, speed[i])
+                    }
                 }
             }
         }

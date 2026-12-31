@@ -2,6 +2,26 @@
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
 
+## Volant et bordures · variante 0.8.14
+
+![Volant à gauche, au centre et à droite](../docs/neo/steering.png)
+
+Les neuf positions du braquage de chaque pilote commandent le volant, de −24° à +24° par pas de 6°. Cette amplitude est un choix de lisibilité pour la vue embarquée. La jante garde ses reflets tandis que les branches, le moyeu, l’écusson et le repère jaune tournent ensemble. En écran partagé, seul le haut de la jante est visible. Le repère indique la direction de chaque joueur.
+
+En solo, le compilateur de graphismes déduplique les tuiles des combinaisons volant et aiguilles. La table `cockpit.bin` contient 93 960 octets. En duo, les petites bandes précomposées utilisent directement les tuiles. Chaque combiné garde ses vingt colonnes. La banque C occupe 32 887 552 octets sur 33 554 432.
+
+Le seuil de ralentissement hors piste reste fixé à 108 unités de décalage du centre au-delà de 68 km/h. La limite extérieure de la bordure passe de 198 à 144 unités à l’échelle de référence dans toutes les vues. Elle correspond au décalage de 108 plus les 36 unités de demi-largeur arrière d’une voiture droite. Le test de sortie de piste utilise toujours le centre de la voiture. Les contacts entre véhicules utilisent les trapèzes orientés de longueur 48, indépendamment de la caméra.
+
+Le [test de conduite sous Geolith](../docs/neo/steering.log) reproduit les deux bas-côtés, le choc arrière et le frottement latéral en solo et en duo. Les deux vues donnent les mêmes mesures aux pas échantillonnés. La vérification [Poursuite contre Cockpit](../docs/neo/chase-cockpit.csv) sous Musashi compare les deux états de course après chaque rafraîchissement, en excluant seulement les octets de caméra. Sur 33 circuits par mode, aucun écart en 166 752 rafraîchissements. Les colonnes `old` et `new` désignent ici la poursuite et le cockpit respectivement. Le [contrôle IR68](../docs/neo/steering-ir68.csv) compare séparément code générique et optimisé avec les mêmes vues, palettes et mémoire vidéo.
+
+Geolith atteint en moyenne 49,996 images/s en solo et 49,946 en duo pendant les courses avec changements de caméra. La moyenne inclut les baisses de débit ponctuelles. Ces mesures concernent l’émulation.
+
+~~~bash
+python3 neo/test.py steering dense
+python3 neo/test.py steering dense duo
+python3 neo/replay.py . . --cockpit --jobs 8
+~~~
+
 ## Physique, vues embarquées et éclairage · 0.8.14
 
 Les vingt voitures utilisent la même [courbe du moteur](motor.rs) et les cinq rapports SE indiqués plus bas. Les courbes de couple et de puissance décrivent le même moteur. Le générateur calcule la force transmise par chaque rapport puis la borne par la puissance disponible à cette vitesse et par l’adhérence. Les changements de rapport conservent les seuils de la version Arcade et la vitesse reste plafonnée à 230 km/h.

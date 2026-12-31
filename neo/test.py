@@ -61,6 +61,72 @@ def active():
  return bool(C.c_uint16.from_address(d.vram()+0x10402).value)
 def bot(p,x):
  return 16|(4 if p[1]>x+7 else 8 if p[1]<x-7 else 0)
+if 'steering' in sys.argv:
+ # Fix only the starting grid and cameras. From the countdown on, drive
+ # through the pads. Compare all cars when the sampled tick is complete.
+ duo='duo' in sys.argv
+ if duo:press(32)
+ root=Path('target/neo')
+ inputs={'edges':(0,128,0,0),'rear':(0,184,153,92),
+         'side':(-104,118,8,118)}
+ for case,(start_x,speed,lead,other_speed) in inputs.items():
+  expected={}
+  for view in (0,3):
+   press(16)
+   assert state[0]==1 and state[2]==1+int(duo)
+   grid=bytearray()
+   for i in range(20):
+    z,x,v,finished=(0,start_x,speed,0) if i==0 else (
+       (lead,0,other_speed,0) if i==1 and lead else (3000+i*110,0,0,1))
+    if i==1 and duo and not lead:z,x,v,finished=600,0,128,0
+    grid.extend(struct.pack('>Hhhh4H',z,x,v,0,view if i<=1 else 0,0,0,finished))
+   C.memmove(d.workram()+ram_base+16,bytes(grid),len(grid))
+   while state[3]<148:tick()
+   trace={}
+   steering=set()
+   stem=case+('-duo' if duo else '-solo')+str(view)
+   with (root/(stem+'.bgra')).open('wb') if 'video' in sys.argv else open(os.devnull,'wb') as stream:
+    if 'video' in sys.argv:record=stream
+    for frame in range(186 if case=='edges' else 90):
+     direction=0
+     if case=='edges':
+      if frame<43 or 136<=frame<175:direction=4
+      elif 52<=frame<130:direction=8
+     if case=='side' and 4<=frame<22:direction=8
+     opposite={0:0,4:8,8:4}[direction]
+     key2=16|opposite if duo else 0
+     tick(16|direction|(key2<<8))
+     assert state[0]==1 and me[4]==view and abs(me[1])<=130
+     steering.add(me[3])
+     if view==3 and case=='edges' and frame in (18,44,51,78,120,133,182):snap(stem+'-'+str(frame))
+     if C.string_at(d.workram()+ram_base+336,2)[1]:continue
+     cars=list(struct.iter_unpack('>Hhhh4H',C.string_at(d.workram()+ram_base+16,320)))
+     key=state[3]
+     physical=[c[:4]+c[5:] for c in cars]
+     if view==0:expected[key]=physical
+     else:assert expected[key]==physical,(case,key,expected[key][:2],physical[:2])
+     trace[key]=(me,peer)
+    record=None
+   if view==3:assert trace.keys()==expected.keys()
+   rows=list(trace.values())
+   if case=='edges':
+    assert steering==set(range(-4,5))
+    assert min(p[1] for p,_ in rows)==-130 and max(p[1] for p,_ in rows)==130
+    for sign in (-1,1):
+     crossing=next(i for i,(p,_) in enumerate(rows) if p[1]*sign>108)
+     assert rows[crossing+1][0][2]<rows[crossing][0][2]
+    print(stem,len(trace),'snapshots, both verges',flush=True)
+   else:
+    hit=next((k for k,(p,q) in trace.items() if p[5]),None)
+    assert hit,(stem,rows[:18])
+    p,q=trace[hit]
+    print(stem,len(trace),'snapshots, contact',hit,p,q,flush=True)
+    if case=='rear':assert q[0]-p[0]==48
+    else:assert abs(q[0]-p[0])<48
+   press(128);press(32)
+   assert state[0]==0
+ print('PASS: identical trajectories, speeds, steering and contacts',peak)
+ sys.exit(0)
 if 'windscreen' in sys.argv:
  d.audio25.restype=C.c_void_p
  duo='duo' in sys.argv
