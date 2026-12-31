@@ -1,6 +1,10 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · 0.8.14 · Rust et IR68**
+**Neo Geo · Rust et IR68**
+
+[Version locale 0.8.15 · Cockpit duo et mesures sur 33 circuits](neo/validation-0815.md)
+
+## Version publique 0.8.14
 
 [**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-the-tribute.neo) · [ROM et sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/Lotus-the-tribute-0.8.14-NeoGeo.zip) · [Sources seules](https://github.com/mindofillusion/lotus-esprit-neogeo/archive/refs/tags/v0.8.14.zip) · [SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.14/SHA256SUMS.txt) · [Guide technique](neo/README.md)
 

@@ -107,7 +107,7 @@ pub fn export_neo(out: &std::path::Path) {
         a.tiles(320, h + 16, &panel::bonnet(duo, false));
         a.mark(&format!("OPEN{suffix}"));
         a.tiles(320, h + 16, &panel::bonnet(duo, true));
-        // A wheel position and either dial can change independently. Share
+        // Only solo has a wheel. In split screen each dial needs one set of steps. Share
         // identical 16x16 tiles in solo instead of duplicating whole panels.
         let mut unique = std::collections::HashMap::<[u8; 128], u16>::new();
         let mut mapping = Vec::new();
@@ -115,7 +115,7 @@ pub fn export_neo(out: &std::path::Path) {
             if duo {
                 a.mark(&format!("{label}_DUO"));
             }
-            let last = if duo && count == 1 { 1 } else { 9 };
+            let last = if duo { 1 } else { 9 };
             for pose in 0..last {
                 for step in 0..count {
                     let frame = panel::cockpit(duo, (step * 4).min(232), step.min(54), pose - 4);

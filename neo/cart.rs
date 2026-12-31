@@ -896,7 +896,6 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
         motor::instrument(p.speed, gas) & 255
     };
     let speed = (p.speed as u16 + 2) >> 2;
-    let pose = (p.steer + 4) as u16;
     // Keep the entire chain on the same twenty sprite columns, even on lock.
     let first = FIRST + PAGE - 1;
     let list = core::ptr::addr_of_mut!(YLIST)
@@ -913,14 +912,14 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
     if duo {
         upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at, 8, 2);
         upload::<2>(
-            TACH_DUO as u16 + (pose * 55 + rev) * 4,
+            TACH_DUO as u16 + rev * 4,
             0x600,
             at + 512,
             2,
             2,
         );
         upload::<2>(
-            SPEEDO_DUO as u16 + (pose * 59 + speed) * 4,
+            SPEEDO_DUO as u16 + speed * 4,
             0x600,
             at + 640,
             2,
@@ -928,6 +927,7 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
         );
         upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 8, 2);
     } else {
+        let pose = (p.steer + 4) as u16;
         cockpit_section(pose, at);
         cockpit_section(9 + pose * 55 + rev, at + 320);
         cockpit_section(9 * 56 + pose * 59 + speed, at + 640);
@@ -1311,7 +1311,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.14");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.15");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {

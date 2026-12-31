@@ -410,59 +410,141 @@ fn wheel_angle(steer: i32) -> f32 {
     assert!((-4..=4).contains(&steer));
     (steer as f32 * 6.).to_radians()
 }
+// Split screen uses the solo instrument housing at 40% on both axes.
+impl Art {
+    fn mini_dial(&mut self, x: i32, y: i32, r: i32, v: f32) {
+        self.disc(x, y + 1, r, 4);
+        self.disc(x, y, r, 1);
+        self.disc(x, y, r - 1, 3);
+        self.disc(x, y, r - 2, 2);
+        let point = |s: f32, d: i32| {
+            let a = (135. + 270. * s).to_radians();
+            (
+                x + (d as f32 * a.cos()).round() as i32,
+                y + (d as f32 * a.sin()).round() as i32,
+            )
+        };
+        for i in 0..=4 {
+            let (u, w) = point(i as f32 * 0.25, r - 1);
+            self.dot(u, w, if i == 4 { 13 } else { 7 });
+        }
+        let (u, w) = point(v, r - 2);
+        self.line(x, y, u, w, 11);
+        self.dot(x, y, 12);
+    }
+    fn small_switches(&mut self, x: i32, y: i32, right: bool) {
+        let w = 6;
+        let h = 6;
+        self.bar(x - 1, y - 1, w + 2, 3 * h + 1, 1);
+        for k in 0..3 {
+            let t = y + k * h;
+            self.bar(x, t, w, h - 1, 4);
+            self.bar(x, t, w, 1, 6);
+            self.bar(x, t + h - 2, w, 1, 3);
+            let u = x + w / 2;
+            if k == 2 {
+                self.bar(u - 2, t + 2, 4, 3, 6);
+                self.bar(u - 1, t + 3, 2, 1, 3);
+            } else if k == 0 && right {
+                self.dot(u - 1, t + 1, 7);
+                self.dot(u - 2, t + 2, 7);
+                self.dot(u, t + 2, 7);
+                self.bar(u - 2, t + 3, 3, 1, 7);
+            } else {
+                self.bar(u, t + 2, 2, 2, 7);
+                self.bar(u - 2, t + 1 + k, 2, 1, 6);
+                self.bar(u - 2, t + 3 + k, 2, 1, 6);
+            }
+        }
+    }
+}
+fn duo_cockpit(speed: i32, rev: i32) -> Vec<u8> {
+    let mut a = Art::new(32);
+    let mut master = Art::new(144);
+    master.binnacle();
+    let scale = 0.4f32;
+
+    let fx = |x: i32| (159.5 + (x as f32 - 159.5) * scale).round() as i32;
+    let fy = |y: i32| ((y - 10) as f32 * scale).round() as i32;
+    for x in 0..320i32 {
+        // Extend the solo grey crash pad and the original tan trim across both sides.
+        let rail = fy(24 - (x - 160).abs() / 25);
+        let seam = 17;
+        a.bar(x, rail, 1, seam - rail, 4);
+        a.dot(x, rail, 6);
+        a.bar(x, rail + 1, 1, 2, 5);
+        a.bar(x, seam - 2, 1, 2, 3);
+        a.bar(x, seam, 1, 32 - seam, 10);
+        a.dot(x, seam, 11);
+        // Use the same factor on both axes. Preserve the upper glint.
+        let sx = (159.5 + (x as f32 - 159.5) / scale).round() as i32;
+        if !(0..320).contains(&sx) {
+            continue;
+        }
+        let mut first = true;
+        for y in 0..32 {
+            let sy = 10 + (y as f32 / scale).round() as i32;
+            let col = master.pixels[(sy * 320 + sx) as usize];
+            if col != 0 {
+                a.dot(x, y, if first { 7 } else { col });
+                first = false;
+            }
+        }
+    }
+    for (x, c) in [(55, 13), (65, 12), (244, 14), (254, 13), (264, 14)] {
+        a.bar(fx(x), fy(37), 2, 2, c);
+        a.bar(
+            fx(x),
+            fy(37),
+            1,
+            1,
+            if c == 13 {
+                12
+            } else if c == 12 {
+                11
+            } else {
+                8
+            },
+        );
+    }
+    for x in [57, 258] {
+        let u = fx(x);
+        let t = fy(57);
+        a.disc(u, t, 2, 3);
+        a.line(u - 1, t - 1, u, t + 1, 6);
+    }
+    a.small_switches(fx(29), fy(35), false);
+    a.small_switches(fx(275), fy(34), true);
+    for (x, y, v) in [(90, 60, 0.42), (158, 34, 0.29), (226, 60, 0.61)] {
+        a.mini_dial(fx(x), fy(y), 4, v);
+    }
+    let r = 10;
+    a.dial(
+        fx(124),
+        fy(48),
+        r,
+        (1080. + rev as f32 * 5920. / 54.) / 8000.,
+        true,
+    );
+    a.dial(fx(192), fy(48), r, speed as f32 / 300., false);
+    a.pixels
+}
+
 pub fn cockpit(duo: bool, speed: i32, rev: i32, steer: i32) -> Vec<u8> {
-    let mut a = Art::new(if duo { 32 } else { 144 });
+    if duo {
+        return duo_cockpit(speed, rev);
+    }
+    let mut a = Art::new(144);
     let rpm = (1080. + rev as f32 * 5920. / 54.) / 8000.;
     let velocity = speed as f32 / 300.;
-    if duo {
-        for x in 0..320i32 {
-            let d = (x - 160).abs();
-            let y = 4 + d * d / 1800;
-            a.bar(x, 16, 1, 16, 10);
-            a.bar(x, 16, 1, 2, 6);
-            if d < 116 {
-                a.bar(x, y, 1, 32, 1);
-                a.dot(x, y, 7);
-                a.dot(x, y + 1, 5);
-                a.bar(x, y + 2, 1, 2, 3);
-                a.bar(x, 30, 1, 2, 4);
-            }
-        }
-        for x in [52, 259] {
-            for j in 0..3 {
-                a.bar(x, 13 + j * 6, 9, 5, 4);
-                a.bar(x + 3, 15 + j * 6, 3, 1, 7)
-            }
-        }
-        for x in [76, 238] {
-            a.bar(x, 19, 4, 3, 13);
-            a.bar(x + 5, 19, 4, 3, 14);
-        }
-        for x in [121, 199] {
-            a.dial(x, 22, 7, 0.42, false)
-        }
-        a.dial(144, 19, 12, rpm, true);
-        a.dial(176, 19, 12, velocity, false);
-        // Only the upper rim is visible in the 32-line split-screen strip.
-        let index = (65. * wheel_angle(steer).sin()).round() as i32;
-        for x in -67..=67 {
-            let y = 67. - ((67 * 67 - x * x) as f32).sqrt();
-            a.bar(x + 160, y as i32, 1, 4, 2);
-            a.dot(x + 160, y as i32, 6);
-            if (x - index).abs() <= 1 {
-                a.bar(x + 160, y as i32, 1, 4, 12);
-            }
-        }
-    } else {
-        a.trim();
-        a.binnacle();
-        for (x, y, v) in [(90, 60, 0.42), (158, 34, 0.29), (226, 60, 0.61)] {
-            a.dial(x, y, 11, v, false)
-        }
-        a.dial(124, 48, 24, rpm, true);
-        a.dial(192, 48, 24, velocity, false);
-        a.wheel(steer);
+    a.trim();
+    a.binnacle();
+    for (x, y, v) in [(90, 60, 0.42), (158, 34, 0.29), (226, 60, 0.61)] {
+        a.dial(x, y, 11, v, false)
     }
+    a.dial(124, 48, 24, rpm, true);
+    a.dial(192, 48, 24, velocity, false);
+    a.wheel(steer);
     a.pixels
 }
 
@@ -534,26 +616,36 @@ mod tests {
     }
     #[test]
     fn rim_follows_steering() {
-        for duo in [false, true] {
-            let mut last = -1;
-            for steer in -4..=4 {
-                let frame = cockpit(duo, 0, 0, steer);
-                let mut sum = 0;
-                let mut count = 0;
-                for (i, &ink) in frame[..320 * if duo { 10 } else { 24 }].iter().enumerate() {
-                    if ink == 12 {
-                        sum += i % 320;
-                        count += 1;
-                    }
+        let mut last = -1;
+        for steer in -4..=4 {
+            let frame = cockpit(false, 0, 0, steer);
+            let mut sum = 0;
+            let mut count = 0;
+            for (i, &ink) in frame[..320 * 24].iter().enumerate() {
+                if ink == 12 {
+                    sum += i % 320;
+                    count += 1;
                 }
-                assert!(count > 0);
-                let marker = (sum / count) as i32;
-                assert!(marker > last);
-                if steer == 0 {
-                    assert_eq!(marker, if duo { 160 } else { 158 });
-                }
-                last = marker;
             }
+            assert!(count > 0);
+            let marker = (sum / count) as i32;
+            assert!(marker > last);
+            if steer == 0 {
+                assert_eq!(marker, 158);
+            }
+            last = marker;
+        }
+    }
+    #[test]
+    fn duo_without_wheel() {
+        let panel = cockpit(true, 132, 41, 0);
+        assert_eq!(panel.len(), 320 * 32);
+        for pose in -4..=4 {
+            assert_eq!(cockpit(true, 132, 41, pose), panel);
+        }
+        for x in [0, 319] {
+            assert_eq!(panel[12 * 320 + x], 4);
+            assert_eq!(panel[18 * 320 + x], 10);
         }
     }
     #[test]

@@ -438,11 +438,20 @@ for trial in range(33 if 'full' in sys.argv else 1):
   assert me[4]==0
   go(10,32)
   assert me[6]==20
+ locked='duo-cockpit' in sys.argv
+ if locked:
+  assert pair
+  for _ in range(3):press(0x4040)
+  assert me[4]==peer[4]==3,(me,peer)
  pages=[]
  prev=active()
  for frame in range(4500):
   if me[7] and (not pair or peer[7]):break
-  tick(bot(me,-44 if pair else -5)|(64 if pair and frame%450<5 else 0)|((bot(peer,44)|(64 if frame%340<6 else 0))<<8 if pair else 0))
+  if locked:
+   tick(bot(me,-44)|(bot(peer,44)<<8))
+   assert me[4]==peer[4]==3,(trial,frame,me,peer)
+  else:
+   tick(bot(me,-44 if pair else -5)|(64 if pair and frame%450<5 else 0)|((bot(peer,44)|(64 if frame%340<6 else 0))<<8 if pair else 0))
   now=active();pages.append(int(now!=prev));prev=now
   assert state[0]==1 and me[2]<=230 and abs(me[1])<=130,(state,me,n)
   if frame==195 and trial in [0,3,7,24,32]:snap(('duel' if pair else 'race')+str(state[1]+1))

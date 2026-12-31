@@ -1,6 +1,12 @@
-# Cartouche Lotus 0.8.14
+# Cartouche Lotus 0.8.15
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
+
+## Cockpit duo · 0.8.15
+
+En duo, chaque pilote dispose du combiné du solo à 40 %, sans volant, avec ses cinq cadrans et ses deux rangées de boutons. La bande grise et le bas beige tiennent dans les 32 lignes du premier plan. Le volant animé reste disponible en solo.
+
+[Captures, débit en duo et dimensionnement de la cartouche MVS](validation-0815.md)
 
 ## Volant et bordures · ROM publiée 0.8.14
 
