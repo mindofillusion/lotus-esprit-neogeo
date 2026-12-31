@@ -4,7 +4,7 @@
 
 ## Réduction de la banque graphique · 0.8.16
 
-La cartouche utilise deux pages graphiques de 8 Mio. Le [rapport de validation](validation-0816.md) décrit le partage des tuiles, les données de circuit conservées, les transferts 68000, les mesures sous Geolith et le contrôle de l’affichage sous Musashi. Les sections suivantes retracent les versions précédentes.
+La cartouche utilise deux pages graphiques de 8 Mio. En vue Cockpit duo, deux tuiles partagées prolongent les combinés jusqu’aux bords de l’écran. Les cadrans restent à la même échelle et les deux bases touchent les dernières lignes de chaque vue. Le [rapport de validation](validation-0816.md) décrit le partage des tuiles, les données de circuit conservées, les transferts 68000, les mesures sous Geolith et le contrôle de l’affichage sous Musashi. Les sections suivantes retracent les versions précédentes.
 
 ## Cockpit duo · 0.8.15
 

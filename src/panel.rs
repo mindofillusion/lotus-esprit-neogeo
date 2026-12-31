@@ -465,25 +465,28 @@ fn duo_cockpit(speed: i32, rev: i32) -> Vec<u8> {
     let scale = 0.4f32;
 
     let fx = |x: i32| (159.5 + (x as f32 - 159.5) * scale).round() as i32;
-    let fy = |y: i32| ((y - 10) as f32 * scale).round() as i32;
-    for x in 0..320i32 {
-        // Extend the solo grey crash pad and the original tan trim across both sides.
-        let rail = fy(24 - (x - 160).abs() / 25);
-        let seam = 17;
-        a.bar(x, rail, 1, seam - rail, 4);
-        a.dot(x, rail, 6);
-        a.bar(x, rail + 1, 1, 2, 5);
-        a.bar(x, seam - 2, 1, 2, 3);
-        a.bar(x, seam, 1, 32 - seam, 10);
-        a.dot(x, seam, 11);
+    // Anchor the continuous base, not its two outer shadow tips, to line 31.
+    // The hardware strip remains at y=80..111 in both 112-line viewports.
+    const TOP: i32 = 3;
+    let fy = |y: i32| TOP + ((y - 10) as f32 * scale).round() as i32;
+    // A single profile across both flanks, sampled from the outer solo trim.
+    // 24 lines at split-screen scale, with a dark seam and an ivory highlight.
+    const FLANK: [u8; 24] = [
+        6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 4, 11, 10, 10, 10, 10, 10, 10, 10, 10, 8,
+    ];
+    for (row, color) in a.pixels.chunks_exact_mut(320).skip(8).zip(FLANK) {
+        row.fill(color);
+    }
+    // Draw the housing over the trim so its curved ends meet the same profile.
+    for x in 96..224i32 {
         // Use the same factor on both axes. Preserve the upper glint.
         let sx = (159.5 + (x as f32 - 159.5) / scale).round() as i32;
         if !(0..320).contains(&sx) {
             continue;
         }
         let mut first = true;
-        for y in 0..32 {
-            let sy = 10 + (y as f32 / scale).round() as i32;
+        for y in TOP..32 {
+            let sy = 10 + ((y - TOP) as f32 / scale).round() as i32;
             let col = master.pixels[(sy * 320 + sx) as usize];
             if col != 0 {
                 a.dot(x, y, if first { 7 } else { col });
@@ -643,10 +646,20 @@ mod tests {
         for pose in -4..=4 {
             assert_eq!(cockpit(true, 132, 41, pose), panel);
         }
-        for x in [0, 319] {
-            assert_eq!(panel[12 * 320 + x], 4);
-            assert_eq!(panel[18 * 320 + x], 10);
+        let solo = cockpit(false, 132, 41, 0);
+        for (y, row) in panel.chunks_exact(320).enumerate() {
+            assert!(row[..96].iter().chain(&row[224..]).all(|&p| p == row[0]));
+            assert_eq!(row[0] == 0, y < 8);
         }
+        for (y, source) in [(8, 18), (9, 21), (10, 27), (20, 52), (22, 57), (24, 65)] {
+            assert_eq!(panel[y * 320], solo[source * 320]);
+        }
+        assert!(panel[..3 * 320].iter().all(|&p| p == 0));
+        assert_eq!(panel[3 * 320 + 160], 7);
+        let bottom = &panel[31 * 320..];
+        assert!(bottom[102..218].iter().all(|&p| p != 0));
+        assert_eq!((bottom[110], bottom[160], bottom[210]), (1, 8, 1));
+        assert_eq!(panel[30 * 320 + 160], 1);
     }
     #[test]
     fn independent_dials() {

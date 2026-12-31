@@ -6,6 +6,10 @@
 
 IR68 partage les tuiles de route, les éclairages embarqués et les ciels. La banque C occupe 11,23 Mio utiles sur 16 Mio. En émulation, les moyennes sur les 33 circuits atteignent 49,996 images/s en solo et 50,005 en duo avec changements de caméra.
 
+Les deux combinés touchent le bas de chaque vue. Une même bande gris bleuté et beige prolonge le tableau de bord des deux côtés.
+
+![Cockpit en duo](docs/neo/cockpit-duo-0816.png)
+
 [Mesures, contrôle du rendu et guide de reproduction](neo/validation-0816.md) · [Cockpit duo de la 0.8.15](neo/validation-0815.md)
 
 ## Version publique 0.8.14

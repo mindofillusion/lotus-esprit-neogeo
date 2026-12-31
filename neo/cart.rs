@@ -998,10 +998,21 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
     put(0);
     let at = first << 6;
     if duo {
-        upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at, 8, 2);
+        // Repeat one tile pair at both ends of the chain. The middle eight
+        // columns include the rounded housing and both independent dials.
+        for side in [at, at + 14 * 64] {
+            for i in 0..6 {
+                addr(side + i * 64);
+                put(FLANK_DUO as u16);
+                put(0x600);
+                put(FLANK_DUO as u16 + 1);
+                put(0x600);
+            }
+        }
+        upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at + 384, 2, 2);
         upload::<2>(TACH_DUO as u16 + rev * 4, 0x600, at + 512, 2, 2);
         upload::<2>(SPEEDO_DUO as u16 + speed * 4, 0x600, at + 640, 2, 2);
-        upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 8, 2);
+        upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 2, 2);
     } else {
         let pose = (p.steer + 4) as u16;
         cockpit_section(pose, at);

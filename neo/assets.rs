@@ -139,10 +139,15 @@ pub fn export_neo(out: &std::path::Path) {
                 }
             }
         };
-        strip("LEFT_TRIM", 0, side, 1);
+        let margin = if duo { 96 } else { 0 };
+        if duo {
+            // Both players and both sides share this single 16 x 32 column.
+            strip("FLANK", 0, 16, 1);
+        }
+        strip("LEFT_TRIM", margin, side - margin, 1);
         strip("TACH", side, w, 55);
         strip("SPEEDO", 160, w, 59);
-        strip("RIGHT_TRIM", 160 + w, side, 1);
+        strip("RIGHT_TRIM", 160 + w, side - margin, 1);
         if !duo {
             assert_eq!(mapping.len(), 9 * 116 * 45 * 2);
             std::fs::write(out.join("cockpit.bin"), mapping).unwrap();
@@ -236,7 +241,7 @@ pub fn export_neo(out: &std::path::Path) {
         let theme = data.theme;
         let scene = art::Landscape::new(theme, course);
         let mountains = ridges::Ridge::get(course, theme);
-        let col = |k: usize| data.colors[k-3];
+        let col = |k: usize| data.colors[k - 3];
         let sky = |x: i32, y: i32| scene.sky(x, y);
         let mut p = vec![0];
         for altitude in [-80, -70, -63, -56, -49, -43, -36, -29, -22, -16, -10, -4, 2] {
