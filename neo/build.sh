@@ -8,7 +8,7 @@ root="$PWD"
 source ./env.sh
 mkdir -p "$dst/codegen"
 cp "$src"/codegen/*.py "$src"/codegen/*.s "$dst/codegen/"
-cp "$src/../src/body.rs" "$src/cart.rs" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
+cp "$src/../src/body.rs" "$src/cart.rs" "$src/motor.rs" "$src/engine.asm" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
 export PYTHONPATH="$root/console:$PYTHONPATH" IR68_VASM="$root/vasmm68k_mot"
 args=(--edition=2021 --target m68k-unknown-linux-gnu -Ctarget-cpu=M68000 -Crelocation-model=static -Copt-level=1 -Ccode-model=large -Cpanic=abort -Coverflow-checks=off -Ccodegen-units=1 --crate-type=rlib --extern core="$root/lab/IR68/libcore-m68k.rmeta" --extern compiler_builtins="$root/lab/IR68/libcompiler_builtins-m68k.rmeta" -L "dependency=$root/lab/IR68")
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
@@ -38,4 +38,7 @@ done
 "$root/sysroot/usr/bin/rustc" "${args[@]}" --extern ir68_3d="$dst/libir68_3d.rmeta" --extern ir68_race="$dst/libir68_race.rmeta" --extern ir68_traffic="$dst/libir68_traffic.rmeta" --emit=llvm-ir,asm,obj "$dst/cart.rs" --out-dir "$dst"
 cd "$dst"
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
+pasmo="${PASMO:-$(command -v pasmo || true)}"
+if [[ -z "$pasmo" ]]; then pasmo="$root/tmp/pasmo/usr/bin/pasmo"; fi
+"$pasmo" --bin engine.asm engine.bin
 python3 -B link.py

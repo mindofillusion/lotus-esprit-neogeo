@@ -1,6 +1,56 @@
-# Cartouche Lotus 0.8.12
+# Cartouche Lotus 0.8.13
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
+
+## Son moteur · 0.8.13
+
+Le [pilote Z80](engine.asm) de 1 572 octets, tables comprises exploite la synthèse FM et le bruit du [YM2610](https://wiki.neogeodev.org/index.php?title=YM2610_registers). L’[extrait de la Lotus Esprit Turbo SE de 1990](https://www.prosoundeffects.com/sound-effects/PSE_ODY5/f7KIg/1990-lotus-esprit-turbo-se-cu-start-02) a servi à situer les harmoniques et la montée du moteur. La ROM ne contient aucun enregistrement. La zone V1 de 1 Mio est entièrement nulle et V2 est vide.
+
+Le 68000 écrit une consigne d’un octet par retour vertical au port `0x320000`. En duo il alterne entre les deux pilotes. Le pilote reprend le protocole de démarrage et de changement de slot d’audio68. Le temporisateur B du YM2610 cadence le lissage à environ 193 Hz. Chaque pilote dispose de deux voies FM et d’un réglage de bruit SSG. La partie FM du joueur 1 se place à gauche et celle du joueur 2 à droite en duo. Les deux sorties reçoivent le même moteur en solo. Les adversaires restent silencieux.
+
+- Le quatre-cylindres produit deux combustions par tour. Au ralenti de 1 080 tr/min, la fréquence de base est de 36 Hz. Les harmoniques à 72 et 108 Hz dominent. Au-delà d’environ 3 500 tr/min, la modulation diminue et le timbre s’adoucit.
+- La turbine monte en fréquence sous charge. Au lever de pied, son inertie prolonge le sifflement. Le bruit de décharge dépend de la pression accumulée. Un changement de rapport produit un souffle plus court.
+- Les [tables de régime](motor.rs) sont calculées à la compilation. Les vitesses théoriques fournies pour la SE servent de repères à 7 000 tr/min. On multiplie la vitesse par 7 000 puis on divise par le repère du rapport engagé. La boîte du jeu conserve ses seuils et la voiture conserve sa vitesse de pointe.
+
+Les deux graphiques fournis pour la Turbo SE 1990 sont deux représentations de la même approximation ProfessCars / Automobile-Catalog. Le [générateur Rust](../src/boost.rs) interpole 15 points relevés sur la courbe métrique. Le couple culmine à environ 354 Nm vers 3 900 tr/min. La puissance, calculée à partir du couple et de la vitesse angulaire, atteint environ 197 kW vers 6 500 tr/min. Le premier repère règle la présence de l’échappement sous charge, le second la vitesse cible du sifflement. Ces correspondances sont des choix de synthèse sonore. Les graphiques ne fournissent aucune mesure de pression de turbo.
+
+Le fichier `motor.bin` contient 217 paires de paramètres, soit 434 octets de consignes que Pasmo intègre au programme Z80. Les deux valeurs de chaque paire décrivent la vitesse cible de la turbine et l’atténuation de l’échappement pour un régime intermédiaire. Les courbes ne changent ni l’accélération, ni les freinages, ni le classement des concurrents.
+
+| Rapport | Démultiplication | km/h à 7 000 tr/min | Passage du rapport suivant dans le jeu |
+| --- | ---: | ---: | ---: |
+| 1 | 3,36 | 70 | 66 km/h |
+| 2 | 2,05 | 115 | 104 km/h |
+| 3 | 1,38 | 170 | 142 km/h |
+| 4 | 1,03 | 228 | 180 km/h |
+| 5 | 0,82 | 287 | Vitesse maximale de 230 km/h |
+
+À 230 km/h, la consigne est de 5 610 tr/min. Le son utilise 55 paliers avec interpolation temporelle. La barre du HUD solo affiche un segment par tranche de 700 tr/min, avec arrondi. Le bandeau sous l’image dans la vidéo indique les consignes théoriques avant lissage et les commandes des pilotes. Il est ajouté au montage.
+
+### Vérifications sous Geolith MVS
+
+| Parcours | Images/s | Changements de page / rafraîchissements |
+| --- | ---: | ---: |
+| [33 courses solo](../docs/neo/solo-0813.log) | 49,998 | 54 101 / 64 043 |
+| [33 courses duo](../docs/neo/duo-0813.log) | 49,999 | 59 479 / 70 408 |
+| [Nuit en duo](../docs/neo/night-0813.log) | 49,979 | 760 / 900 |
+
+Le [contrôle sonore](../docs/neo/motor-0813.log) vérifie que les menus et la pause restent silencieux, que le niveau reste sous la saturation et que les sorties gauche et droite diffèrent en duo. Sur le [banc 68000](../docs/neo/replay-0813.csv), les 139 226 rafraîchissements comparés à la 0.8.12 conservent le même état de course, les palettes et la mémoire vidéo hors des dix cases du compte-tours solo. Aucun des 107 630 pas chronométrés n’atteint 202 752 cycles. Ces observations restent à vérifier sur matériel réel.
+
+Après la [construction](#chaîne-de-compilation), utiliser Geolith avec les fonctions `audio25` et `count25` en mode brut. Les captures audio sont des sorties de test. Elles ne servent jamais à fabriquer la ROM.
+
+~~~bash
+export GEO_CORE=/chemin/vers/core.so
+python3 neo/test.py motor video
+python3 neo/test.py motor duo video
+python3 neo/engine_demo.py target/demo
+python3 neo/engine_listen.py target/demo
+# Facultatif avec les deux révisions compilées et Musashi
+python3 neo/replay.py /chemin/lotus-0812 . --compare-0812 --jobs 8 > replay.csv
+~~~
+
+La [page d’écoute](engine_listen.py) embarque la capture WAV et synchronise la position sur les courbes avec la vitesse et le rapport de chaque pilote. Elle s’ouvre localement dans un navigateur. Les deux sorties de test ne participent pas à la compilation de la ROM.
+
+Le [script vidéo](engine_demo.py) utilise FFmpeg, libass, DejaVu Sans Mono et libx264. Le WAV stéréo est rééchantillonné à 48 kHz. La copie vidéo ajoute 8 dB de gain à l’écoute. La comparaison stricte sans `--compare-0812` reste disponible pour contrôler la totalité de la mémoire vidéo entre deux constructions de la même version.
 
 ## Débit vidéo · 0.8.12
 
@@ -23,7 +73,7 @@ La [passe locale](codegen/race68.py) intervient après le profil 2D et avant l�
 - [contacts68](codegen/contacts68.s) regroupe le tri, la recherche d’un espace libre entre deux voitures et la résolution des contacts. Les curseurs, les bornes latérales et les adresses restent en registres. Les vingt voitures utilisent toujours les trapèzes de [body.rs](../src/body.rs) à chaque pas, avec les mêmes corrections et pénalités.
 - [columns68](codegen/columns68.s) parcourt les colonnes des concurrents par adressage post-incrémenté et utilise la boucle DBRA du 68000. La pose, les limites de colonnes, les hauteurs de une à trois tuiles, les palettes et les écritures vidéo sont conservées.
 
-Aucune modification de l’atelier IR68 installé n’est nécessaire. La passe exige que l’objet Rust corresponde à la sortie du compilateur avant spécialisation. Elle vérifie les empreintes des fonctions concernées et, pour les contacts, celle de la table des largeurs. Une empreinte différente conserve la fonction générique. Le journal de construction indique les routines sélectionnées. Après une évolution du compilateur, refaire la comparaison ci-dessous avant de renouveler ces empreintes. La commande `IR68_GENERIC=1 bash neo/build.sh` désactive les deux optimisations. Sur l’atelier testé, cette construction donne la ROM 0.8.11 aux deux chiffres de version près.
+Aucune modification de l’atelier IR68 installé n’est nécessaire. La passe exige que l’objet Rust corresponde à la sortie du compilateur avant spécialisation. Elle vérifie les empreintes des fonctions concernées et, pour les contacts, celle de la table des largeurs. Une empreinte différente conserve la fonction générique. Le journal de construction indique les routines sélectionnées. Après une évolution du compilateur, refaire la comparaison ci-dessous avant de renouveler ces empreintes. La commande `IR68_GENERIC=1 bash neo/build.sh` désactive les deux optimisations. Sur la révision 0.8.12 de l’atelier testé, cette construction donne la ROM 0.8.11 aux deux chiffres de version près.
 
 ### Comparaison à commandes identiques
 
@@ -161,7 +211,7 @@ Le moteur de la cartouche est écrit en Rust sans bibliothèque standard. [cart.
 
 Depuis la racine du dépôt, [build.sh](build.sh) compile directement [le générateur de ressources](../src/main.rs) avec le compilateur hôte de l’atelier. Celui-ci ne dépend d’aucune bibliothèque externe. Les fichiers de `data/` suffisent à reconstruire les tuiles, les palettes, les tracés et les tables de projection. Le script enchaîne ensuite avec la compilation de la cartouche. Pour contrôler le générateur et les trapèzes séparément, utiliser `cargo test --release --locked --offline`. La commande `cargo run --release --locked --offline` produit uniquement les ressources.
 
-La construction complète se fait sous Linux. Il faut une installation de l’atelier IR68 avec ses outils et ses dépendances. Les sources de l’atelier, le BIOS et l’émulateur ne sont pas inclus dans le paquet. Le profil utilisé dispose de rustc 1.85.1, des métadonnées core et compiler_builtins m68k, des modules ir68_2d 0.28, ir68_3d, ir68_portal, ir68_fps, pad68, audio68, ir68_race et ir68_traffic, de la chaîne ir68_codegen avec llvmlite, des binutils m68k, de VASM et du répertoire console. Ajuster IR68_KIT à l’installation locale. Le script attend cette arborescence et son fichier env.sh.
+La construction complète se fait sous Linux. Pour le Z80, installer Pasmo 0.5.3 ou indiquer son chemin dans la variable `PASMO`. Le script reconnaît aussi l’installation de l’atelier dans `tmp/pasmo/usr/bin/pasmo`. Il faut une installation de l’atelier IR68 avec ses outils et ses dépendances. Les sources de l’atelier, le BIOS et l’émulateur ne sont pas inclus dans le paquet. Le profil utilisé dispose de rustc 1.85.1, des métadonnées core et compiler_builtins m68k, des modules ir68_2d 0.28, ir68_3d, ir68_portal, ir68_fps, pad68, audio68, ir68_race et ir68_traffic, de la chaîne ir68_codegen avec llvmlite, des binutils m68k, de VASM et du répertoire console. Ajuster IR68_KIT à l’installation locale. Le script attend cette arborescence et son fichier env.sh.
 
 ~~~bash
 export IR68_KIT=/chemin/vers/atelier
@@ -172,7 +222,7 @@ Le résultat se trouve dans target/neo/Lotus-the-tribute.neo. [build.sh](build.s
 
 ## Organisation
 
-- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M et V1 restent muets. Les graphismes occupent 30 132 480 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
+- La cartouche contient 1 Mio de programme P, 128 Kio de caractères S, 128 Kio pour M et 1 Mio pour V1. V2 est vide. M contient le pilote Z80. V1 reste vide. Les graphismes occupent 30 132 480 octets avant remplissage à 32 Mio. Le fichier .neo mesure 35 917 824 octets avec l’en-tête.
 - [bank.rs](bank.rs) déclare les poses au moyen de SpriteBank, comme dans Venturi. [pack.py](pack.py) appelle la passe sprites68 du compilateur et adapte ses descripteurs pour le 68000. Les 1 446 poses comprennent 1 428 vues du trafic et de la poursuite, ainsi que 18 vues Arcade. Le découpage conserve 5 456 colonnes sur 10 122. La déduplication ramène les 30 366 tuiles initiales à 10 469. Les vingt livrées et leurs variantes de freinage partagent les motifs et utilisent 1 280 octets de palettes.
 - Les circuits conservent 256 échantillons physiques et utilisent 1 024 positions de caméra par tour. La projection de route en Rust combine 23 courbures par symétrie, 17 positions latérales avec défilement au pixel et 8 phases de marquage obtenues avec 4 motifs et 2 palettes. L’horizon nominal passe de la ligne 96 sur 224 en solo à la ligne 68 sur 112 en duo.
 - Le ciel dessiné par le moteur graphique et les silhouettes de montagnes sont deux plans distincts. La fonction de parallaxe de la bibliothèque ir68_portal, exposée dans ir68_2d, calcule à la construction le décalage sur 320 pixels pour un panorama de 960 pixels. La fermeture du tour est répartie sur les 1 024 échantillons.

@@ -25,7 +25,13 @@ def main():
     parser.add_argument('reference', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--compare-0812', action='store_true',
+                        help='Allow changes in the 10 solo RPM cells when testing against 0.8.12')
     args = parser.parse_args()
+    env = os.environ.copy()
+    env.pop('LOTUS_COMPARE_0812', None)
+    if args.compare_0812:
+        env['LOTUS_COMPARE_0812'] = '1'
     base = inputs(args.reference)
     new = inputs(args.candidate)
     for artifact in ('pal.bin', 'video.bin', 'columns.bin', 'track.bin','profile.bin','sky.bin'):
@@ -38,7 +44,7 @@ def main():
                         cpu/'m68kcpu.c',cpu/'m68kops.c','-lm','-o',exe],check=True)
         def replay(job):
             duo,track = job
-            return subprocess.check_output([exe,*base,*new,str(duo),str(track)],text=True)
+            return subprocess.check_output([exe,*base,*new,str(duo),str(track)],text=True,env=env)
         print('track,players,refreshes,steps,old_cycles,new_cycles,old_peak,new_peak,old_late,new_late', flush=True)
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             jobs = ((duo,k) for k in range(33) for duo in [0,1])

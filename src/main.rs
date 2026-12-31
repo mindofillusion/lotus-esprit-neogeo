@@ -1,7 +1,11 @@
 //! Offline Neo Geo tile and course compiler. No runtime or windowing library.
 mod art;
+mod boost;
 #[cfg(test)]
 mod body;
+#[cfg(test)]
+#[path = "../neo/motor.rs"]
+mod motor;
 mod rear;
 mod ridges;
 mod tracks;
@@ -13,7 +17,9 @@ fn main() {
     let output = std::env::args_os()
         .nth(1)
         .unwrap_or_else(|| "target/neo".into());
-    assets::export_neo(std::path::Path::new(&output));
+    let out = std::path::Path::new(&output);
+    assets::export_neo(out);
+    boost::export(out);
 }
 
 fn rgb(v: usize) -> u32 {

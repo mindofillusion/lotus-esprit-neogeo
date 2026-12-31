@@ -35,14 +35,14 @@ for i in range(32,91):
     for j in range(32):
         v=s[i*32+j]
         s[i*32+j]=(v&15 or 2)|(v&240 or 32)
-# Halt the sound processor with interrupts off. Service NMI with a silent restart.
-m=bytearray(131072)
-m[:4]=bytes.fromhex('f37618fd')
-m[0x66:0x68]=bytes.fromhex('ed45')
+# Only the fixed Z80 region is executable. V1 is silent padding.
+driver = Path('engine.bin').read_bytes()
+assert 0x66 < len(driver) <= 0x8000
+m = driver.ljust(131072, b'\0')
 parts=[p,s,m,bytes(1048576),b'',c.ljust(33554432,b'\0')]
 header=bytearray(4096)
 struct.pack_into('<4s10I',header,0,b'NEO\1',*map(len,parts),2026,1,0,0x729)
-title=b'LOTUS THE TRIBUTE 0.8.12'
+title=b'LOTUS THE TRIBUTE 0.8.13'
 header[44:44+len(title)]=title
 header[77:81]=b'IR68'
 with open('Lotus-the-tribute.neo','wb') as out:

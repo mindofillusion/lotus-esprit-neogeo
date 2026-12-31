@@ -1,10 +1,14 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · 0.8.12 · Rust et IR68**
+**Neo Geo · 0.8.13 en essai local · Rust et IR68**
+
+Le moteur des deux pilotes est synthétisé par le YM2610. La modulation du quatre-cylindres, la montée du turbo et le souffle au lever de pied suivent le régime et la charge. Le réglage tient compte de la courbe de couple et des cinq rapports de la Turbo SE. [Fonctionnement et contrôles](neo/README.md)
+
+### Dernière version publique · 0.8.12
 
 [**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.12/Lotus-the-tribute.neo) · [ROM et sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.12/Lotus-the-tribute-0.8.12-NeoGeo.zip) · [Empreintes SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.12/SHA256SUMS.txt) · [Démonstration vidéo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.12/Lotus-0.8.12-Neo-Geo.mp4) · [Guide technique](neo/README.md)
 
-33 circuits, 20 voitures et deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote dispose de 320 × 112 pixels et choisit sa caméra indépendamment. La cartouche est muette.
+33 circuits, 20 voitures et deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote dispose de 320 × 112 pixels et choisit sa caméra indépendamment. La 0.8.12 est muette.
 
 | Écran titre | Circuit 01 | Circuit 04 à deux |
 | --- | --- | --- |
@@ -76,7 +80,7 @@ La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le j
 
 ## Construire la ROM
 
-Sur Linux avec l’atelier IR68 installé, lancer depuis la racine du dépôt.
+Sur Linux avec l’atelier IR68 et Pasmo installés, lancer depuis la racine du dépôt.
 
 ~~~bash
 export IR68_KIT=/chemin/vers/atelier

@@ -102,13 +102,21 @@ static void advance(Machine *m, unsigned keys) {
     }
     m68k_get_context(m->context);
 }
-static int game, refresh;
+static int game, refresh, solo_tachometer;
 static void tick(unsigned keys) {
     advance(&reference,keys);
     advance(&candidate,keys);
     if (!game) return; /* The version on the title screen differs. */
     ++refresh;
     int state=memcmp(reference.mem+reference.state,candidate.mem+candidate.state,338);
+    // 0.8.12 -> 0.8.13 only. The dedicated solo RPM bar changed.
+    // These ten FIX cells are write-only. Compare everything else as usual.
+    if (solo_tachometer) {
+        for (int col=12;col<22;col++) {
+            int cell=0x7002+32*col;
+            reference.vram[cell]=candidate.vram[cell];
+        }
+    }
     int video=memcmp(reference.vram,candidate.vram,sizeof reference.vram);
     int palette=memcmp(reference.mem+0x400000,candidate.mem+0x400000,8192);
     if (state || video || palette) {
@@ -126,6 +134,7 @@ int main(int argc,char **argv) {
     load(&reference,argv+1);
     load(&candidate,argv+7);
     int duo=atoi(argv[13]), course=atoi(argv[14]);
+    solo_tachometer=!duo && getenv("LOTUS_COMPARE_0812")!=NULL;
     if (duo) press(32);
     for (int i=0;i<course;i++) press(8);
     game=1;

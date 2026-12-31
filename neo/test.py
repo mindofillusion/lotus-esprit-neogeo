@@ -61,6 +61,59 @@ def active():
  return bool(C.c_uint16.from_address(d.vram()+0x10402).value)
 def bot(p,x):
  return 16|(4 if p[1]>x+7 else 8 if p[1]<x-7 else 0)
+if 'motor' in sys.argv:
+ # Raw Geolith audio: count25 is the number of interleaved signed words.
+ import array
+ d.audio25.restype=C.c_void_p
+ duo='duo' in sys.argv
+ path=Path('target/neo', 'motor-duo' if duo else 'motor-solo')
+ if duo:press(32)
+ assert state[2]==1+int(duo)
+ data=array.array('h')
+ speeds=[]
+ def step_sound(j=0,k=0):
+  # Geolith packs the two pads in the low/high byte of its first argument.
+  tick(j | (k << 8))
+  n=d.count25()
+  assert n>0 and not n%2
+  data.frombytes(C.string_at(d.audio25(),n*2))
+  speeds.append((state[0],state[3],state[7],me[2],peer[2],j,k,n))
+ def window(frames,keys=0):
+  start=len(data)
+  for _ in range(frames):step_sound(keys)
+  return max(map(abs,data[start+(len(data)-start)//2:]))
+ with path.with_suffix('.bgra').open('wb') if 'video' in sys.argv else open(os.devnull,'wb') as stream:
+  if 'video' in sys.argv:record=stream
+  menu=window(22)
+  step_sound(16)
+  for t in range(960):
+   a=bot(me,-44 if duo else -6)
+   b=bot(peer,44) if duo else 0
+   if t<66 or 115<=t<156:a=0
+   if 60<=t<131 and duo:b=0
+   if 377<=t<416:a=32
+   if 570<=t<645:a=0
+   if 748<=t<802:a=32
+   if duo and 490<=t<530:b=32
+   if t in (316,685):a|=64
+   step_sound(a,b)
+  step_sound(128)
+  pause=window(35)
+  assert state[7]==1
+  step_sound(32)
+  back=window(25)
+  assert state[0]==0
+  record=None
+ path.with_suffix('.s16').write_bytes(data.tobytes())
+ path.with_suffix('.csv').write_text('page,time,pause,speed1,speed2,key1,key2,words\n'+''.join(','.join(map(str,s))+'\n' for s in speeds))
+ peak=max(map(abs,data))
+ spread=max(abs(l-r) for l,r in zip(data[::2],data[1::2]))
+ print(path,'frames',len(speeds),'samples',len(data)//2,'peak',peak,'L-R',spread,'silence',menu,pause,back,'max km/h',max(x[3] for x in speeds))
+ assert menu<=2 and pause<=2 and back<=2
+ assert 500<peak<32767 and bool(spread)==duo
+ assert max(x[3] for x in speeds)>=140
+ if duo:assert max(x[4] for x in speeds)>=140
+ sys.exit(0)
 def check_lamps():
  # Decode the displayed player strip and the lamp strip independently.
  # Comparing against LOTUS.cars here would be one back page too early.

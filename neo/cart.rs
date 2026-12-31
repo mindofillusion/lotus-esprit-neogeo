@@ -3,6 +3,7 @@
 use core::ptr::{read_volatile as read, write_volatile as write};
 include!("tiles.rs");
 mod body;
+mod motor;
 static COLORS: &[u8; 8192] = include_bytes!("pal.bin");
 static TRACKS: &[u8; 8448] = include_bytes!("track.bin");
 static PROFILE: &[u8; 135168] = include_bytes!("profile.bin");
@@ -1078,24 +1079,17 @@ unsafe fn render(id: u16) {
         text(16, row + if split { 5 } else { 10 }, 0, b"\0\0\0\0\0");
     }
     if !split {
-        let gear = if p.speed < 66 {
-            1
-        } else if p.speed < 104 {
-            2
-        } else if p.speed < 142 {
-            3
-        } else if p.speed < 180 {
+        let dial = *motor::DIAL.get_unchecked(p.speed as usize);
+        text(6, 1, 2, &[48 + (dial >> 12) as u8]);
+        let bars = if LOTUS.time < 150 && LOTUS.last & 48 == 16 {
             4
         } else {
-            5
+            (dial >> 8) & 15
         };
-
-        text(6, 1, 2, &[48 + gear as u8]);
-        let rev = (p.speed - ((gear - 1) * 38)).max(0) as u16;
         stride(32);
         addr(0x7002 + (12 << 5));
         for n in 0..10u16 {
-            put(if rev > n * 8 {
+            put(if n < bars {
                 if n >= 8 {
                     0x3023
                 } else {
@@ -1139,6 +1133,7 @@ pub unsafe extern "C" fn ir68_frame() {
     let next = other & !LOTUS.other;
     LOTUS.last = keys;
     LOTUS.other = other;
+    engine(now, keys, other);
     FIRST = 1;
     if LOTUS.page == 2 {
         if edge != 0 {
@@ -1171,7 +1166,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.12");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.13");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
@@ -1298,4 +1293,28 @@ pub unsafe extern "C" fn ir68_frame() {
         i += 1;
     }
     READY = true;
+}
+
+// The bus carries a target, never a waveform. Each driver owns two FM
+// channels. Observe the last completed physics step, including collisions.
+#[inline(never)]
+unsafe extern "C" fn engine(now: u16, keys: u16, other: u16) {
+    let msg = if LOTUS.page != 1 || LOTUS.pause != 0 {
+        motor::STOP
+    } else {
+        let id = if LOTUS.players == 2 { now & 1 } else { 0 };
+        let p = &*car(id);
+        let key = if id == 0 { keys } else { other };
+        let gas = key & 48 == 16;
+        let level = if p.place != 0 {
+            motor::PARK
+        } else if LOTUS.time < 150 {
+            if gas { motor::IDLE + motor::LOAD + motor::BLIP } else { motor::IDLE }
+        } else {
+            let rev = motor::IDLE + *motor::DIAL.get_unchecked(p.speed as usize) as u8;
+            if gas { rev + motor::LOAD } else { rev }
+        };
+        level | ((id as u8) << 7)
+    };
+    write(0x320000 as *mut u8, msg);
 }
