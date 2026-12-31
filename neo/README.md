@@ -1,6 +1,41 @@
-# Cartouche Lotus 0.8.13
+# Cartouche Lotus 0.8.14
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
+
+## Physique, vues embarquées et éclairage · 0.8.14
+
+Les vingt voitures utilisent la même [courbe du moteur](motor.rs) et les cinq rapports SE indiqués plus bas. Les courbes de couple et de puissance décrivent le même moteur. Le générateur calcule la force transmise par chaque rapport puis la borne par la puissance disponible à cette vitesse et par l’adhérence. Les changements de rapport conservent les seuils de la version Arcade et la vitesse reste plafonnée à 230 km/h.
+
+La [fiche SE de Lotus Esprit World](https://www.lotusespritworld.com/EModels/SE.html) donne les deux repères de calibration, une masse de 1 305 kg et un 0 à 100 km/h en 5 s. Le rendement de 88 %, l’adhérence de 8 200 N, le patinage au départ et la résistance de 186 + 0,0305 × vitesse² en newtons, vitesse en km/h, sont des réglages de jeu. Aucun étagement supplémentaire ni rapport de pont ne s’applique aux vitesses fournies à 7 000 tr/min.
+
+Le 68000 lit deux tables d’accélération et de décélération par pas de 20 ms. Un mot par voiture garde les fractions de vitesse et de position. Freinage, sortie de piste et contacts agissent sur cette intégration. Le [départ sur piste libre](../docs/neo/dyno-0814.log) en émulation atteint 100 km/h en 5,00 s, 180 km/h en 14,24 s et 230 km/h en 28,78 s. Les dix-neuf adversaires sont désactivés pour cette seule mesure.
+
+Les caméras 3 et 4 utilisent en solo la projection du haut de l’écran partagé. La profondeur de référence vaut 40 et l’horizon de base se trouve à la ligne 68. Le relief et les poses basses du trafic sont communs. Les 224 lignes en solo accueillent la vue et le premier plan. La vérification compare les pixels des lignes 16 à 39 et 48 à 79 pour les mêmes positions de voitures, sur trois profils de route, de jour et de nuit. Les lignes du décompte et de l’interface sont exclues.
+
+Le [capot issu du modèle](../docs/Sketchfab.md) descend jusqu’à l’essuie-glace. Sur le circuit 25, les blocs relevés et la palette nocturne remplacent la carrosserie de jour. Le [combiné](../src/panel.rs) place le régime à gauche et la vitesse à droite. Les deux aiguilles se mettent à jour séparément, y compris au changement de rapport. Les deux petits cadrans sont décoratifs.
+
+Le [module de projection IR68](ir68/README.md) éclaire la chaussée en Capot et Cockpit. Les deux empreintes oblongues se recouvrent en profondeur. Les deux rangées de tuiles sous les montagnes portent leur trame, après le dessin de la route et avant le trafic. Le défilement du ciel et du relief reste indépendant. Les autres caméras conservent leurs masques. La banque C occupe 32 969 472 octets après compression sur 33 554 432 disponibles.
+
+Le module installé et la copie embarquée produisent une ROM identique. Le compilateur local ignore la renumérotation des étiquettes internes pour vérifier ses empreintes, en conservant les cibles des branchements. Sur les [66 courses Musashi](../docs/neo/replay-0814.csv), les deux compilations, générique et optimisée, concordent sur 166 707 rafraîchissements pour l’état des pilotes, la mémoire vidéo et les palettes. Le pic optimisé atteint 171 004 cycles en solo et 193 996 en duo sur ce parcours. Les mesures en émulation ne garantissent pas le débit sur une console physique.
+
+~~~bash
+python3 neo/test.py dyno
+python3 neo/test.py forward
+python3 neo/test.py forward duo
+python3 neo/test.py forward dark
+python3 neo/test.py forward dark duo
+python3 neo/test.py windscreen
+python3 neo/test.py windscreen dark
+python3 neo/test.py windscreen dark duo
+~~~
+
+| Mesure Geolith MVS | Images/s en moyenne | Changements de page / rafraîchissements |
+| --- | ---: | ---: |
+| [33 circuits solo](../docs/neo/solo-0814.log) | 49,996 | 69 990 / 82 854 |
+| [33 circuits duo](../docs/neo/duo-0814.log) | 49,946 | 69 912 / 82 845 |
+| [Circuit 25 en duo](../docs/neo/night-0814.log) | 49,979 | 760 / 900 |
+
+La fenêtre de 60 rafraîchissements la plus lente présente 42 changements en duo et 50 en solo. Les mesures d’occupation atteignent 93 colonnes en duo pour la limite de 96. Le contrôle des [contacts](../docs/neo/checks-0814.log) ne trouve aucun recouvrement des trapèzes dans les échantillons stables. Le [contrôle audio](../docs/neo/motor-0814.log) couvre les menus, la pause et les deux pilotes.
 
 ## Son moteur · 0.8.13
 
@@ -12,9 +47,9 @@ Le 68000 écrit une consigne d’un octet par retour vertical au port `0x320000`
 - La turbine monte en fréquence sous charge. Au lever de pied, son inertie prolonge le sifflement. Le bruit de décharge dépend de la pression accumulée. Un changement de rapport produit un souffle plus court.
 - Les [tables de régime](motor.rs) sont calculées à la compilation. Les vitesses théoriques fournies pour la SE servent de repères à 7 000 tr/min. On multiplie la vitesse par 7 000 puis on divise par le repère du rapport engagé. La boîte du jeu conserve ses seuils et la voiture conserve sa vitesse de pointe.
 
-Les deux graphiques fournis pour la Turbo SE 1990 sont deux représentations de la même approximation ProfessCars / Automobile-Catalog. Le [générateur Rust](../src/boost.rs) interpole 15 points relevés sur la courbe métrique. Le couple culmine à environ 354 Nm vers 3 900 tr/min. La puissance, calculée à partir du couple et de la vitesse angulaire, atteint environ 197 kW vers 6 500 tr/min. Le premier repère règle la présence de l’échappement sous charge, le second la vitesse cible du sifflement. Ces correspondances sont des choix de synthèse sonore. Les graphiques ne fournissent aucune mesure de pression de turbo.
+Les deux graphiques fournis pour la Turbo SE 1990 sont deux représentations de la même approximation ProfessCars / Automobile-Catalog. Le [modèle partagé](motor.rs) interpole 15 points relevés sur la courbe métrique. Le couple culmine à environ 354 Nm vers 3 900 tr/min. La puissance, calculée à partir du couple et de la vitesse angulaire, atteint environ 197 kW vers 6 500 tr/min. Le premier repère règle la présence de l’échappement sous charge, le second la vitesse cible du sifflement. Ces correspondances sont des choix de synthèse sonore. Les graphiques ne fournissent aucune mesure de pression de turbo.
 
-Le fichier `motor.bin` contient 217 paires de paramètres, soit 434 octets de consignes que Pasmo intègre au programme Z80. Les deux valeurs de chaque paire décrivent la vitesse cible de la turbine et l’atténuation de l’échappement pour un régime intermédiaire. Les courbes ne changent ni l’accélération, ni les freinages, ni le classement des concurrents.
+Le fichier `motor.bin` contient 217 paires de paramètres, soit 434 octets de consignes que Pasmo intègre au programme Z80. Les deux valeurs de chaque paire décrivent la vitesse cible de la turbine et l’atténuation de l’échappement pour un régime intermédiaire. En 0.8.13, ces paramètres concernaient uniquement le son.
 
 | Rapport | Démultiplication | km/h à 7 000 tr/min | Passage du rapport suivant dans le jeu |
 | --- | ---: | ---: | ---: |
@@ -26,7 +61,7 @@ Le fichier `motor.bin` contient 217 paires de paramètres, soit 434 octets de co
 
 À 230 km/h, la consigne est de 5 610 tr/min. Le son utilise 55 paliers avec interpolation temporelle. La barre du HUD solo affiche un segment par tranche de 700 tr/min, avec arrondi. Le bandeau sous l’image dans la vidéo indique les consignes théoriques avant lissage et les commandes des pilotes. Il est ajouté au montage.
 
-### Vérifications sous Geolith MVS
+### Vérifications sous Geolith MVS en 0.8.13
 
 | Parcours | Images/s | Changements de page / rafraîchissements |
 | --- | ---: | ---: |
@@ -44,8 +79,8 @@ python3 neo/test.py motor video
 python3 neo/test.py motor duo video
 python3 neo/engine_demo.py target/demo
 python3 neo/engine_listen.py target/demo
-# Facultatif avec les deux révisions compilées et Musashi
-python3 neo/replay.py /chemin/lotus-0812 . --compare-0812 --jobs 8 > replay.csv
+# Avec Musashi et une seconde construction 0.8.14 sous IR68_GENERIC=1
+python3 neo/replay.py /chemin/lotus-generique . --jobs 8 > replay.csv
 ~~~
 
 La [page d’écoute](engine_listen.py) embarque la capture WAV et synchronise la position sur les courbes avec la vitesse et le rapport de chaque pilote. Elle s’ouvre localement dans un navigateur. Les deux sorties de test ne participent pas à la compilation de la ROM.
@@ -194,7 +229,7 @@ Les essais courts du circuit 01 couvrent la grille et les cinq caméras. Sur 1 8
 
 Le circuit 25 est le circuit nocturne. Le 68000 sélectionne à chaque image une empreinte calculée à la construction pour la pose du joueur. Les vues de poursuite utilisent un pas de 2°. En vue Arcade, les angles suivent les neuf rendus Sketchfab. L’empreinte s’élargit avec la distance et les pixels transparents laissent voir la chaussée. Il s’agit d’un effet en pixel art sans éclairage dynamique des objets.
 
-Le faisceau du pilote occupe huit colonnes. En vue Capot et Cockpit il en occupe quatre pour conserver sept colonnes libres devant le tableau de bord. Le jeu réutilise la même fonction d’orientation pour chaque concurrent et sa zone de lumière. L’affichage donne priorité aux voitures. Il montre au plus deux éclairages proches en solo et un par vue en duo. Les feux des concurrents sont omis en vue embarquée, en duo quand les cinq places de trafic sont occupées ou lorsque les colonnes manquent.
+Le faisceau du pilote occupe huit colonnes en poursuite et en Arcade. Depuis la 0.8.14, les vues Capot et Cockpit réutilisent les colonnes du relief. Le jeu réutilise la même fonction d’orientation pour chaque concurrent et sa zone de lumière. L’affichage donne priorité aux voitures. Il montre au plus deux éclairages proches en solo et un par vue en duo. Les feux des concurrents sont omis en vue embarquée, en duo quand les cinq places de trafic sont occupées ou lorsque les colonnes manquent.
 
 | Circuit 25 · Deux séquences de 900 rafraîchissements | [Témoin sans phares](../docs/neo/unlit.log) | [Avec phares](../docs/neo/night.log) |
 | --- | ---: | ---: |

@@ -3,6 +3,10 @@
 use core::ptr::{read_volatile as read, write_volatile as write};
 include!("tiles.rs");
 mod body;
+#[cfg(kit_ground_light)]
+use ir68_3d::ground_light;
+#[cfg(not(kit_ground_light))]
+mod ground_light;
 mod motor;
 static COLORS: &[u8; 8192] = include_bytes!("pal.bin");
 static TRACKS: &[u8; 8448] = include_bytes!("track.bin");
@@ -33,37 +37,59 @@ static mut FIRST: u16 = 1;
 static mut YLIST: [u16; 188] = [0; 188];
 static mut PAGE: u16 = 1;
 static mut READY: bool = false;
+// Sky and ridge columns stay linked. The road goes between them so that
+// the last two rows of the ridge strips can illuminate the tarmac.
 unsafe fn hide_view(start: u16) {
     let base = 0x8200 + start;
     addr(base);
     put(0);
     addr(base + 21);
-    put(0);
-    addr(base + 42);
-    let mut i = 0;
-    while i < 52 {
+    for _ in 0..5 {
         put(0);
         put(0);
         put(0);
         put(0);
-        i += 4;
     }
+    put(0);
+    put(0);
+    addr(base + 63);
+    for _ in 0..7 {
+        put(0);
+        put(0);
+        put(0);
+        put(0);
+    }
+    put(0);
+    put(0);
+    put(0);
 }
 unsafe fn show_view(start: u16, list: *const u16) {
     let base = 0x8200 + start;
     addr(base);
     put(*list);
     addr(base + 21);
-    put(*list.add(21));
-    addr(base + 42);
-    let mut i = 42;
-    while i < 94 {
+    let mut i = 21;
+    while i < 41 {
         put(*list.add(i));
         put(*list.add(i + 1));
         put(*list.add(i + 2));
         put(*list.add(i + 3));
         i += 4;
     }
+    put(*list.add(41));
+    put(*list.add(42));
+    addr(base + 63);
+    i = 63;
+    while i < 91 {
+        put(*list.add(i));
+        put(*list.add(i + 1));
+        put(*list.add(i + 2));
+        put(*list.add(i + 3));
+        i += 4;
+    }
+    put(*list.add(91));
+    put(*list.add(92));
+    put(*list.add(93));
 }
 unsafe fn present() {
     if !READY {
@@ -165,13 +191,14 @@ unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
         1 => upload::<1>(tile as u16, a, at, w, 1),
         // Each mountain column spans two tiles. Give the summit and
         // foothills their own palette without adding a sprite column.
-        2 if pal == 231 => upload::<2>(tile as u16, a, at, w, 2),
+        2 if pal == 231 || pal < 8 => upload::<2>(tile as u16, a, at, w, 2),
         2 => upload::<2>(tile as u16, a + (112 << 8), at, w, 2),
         3 => upload::<3>(tile as u16, a, at, w, 3),
         4 => upload::<4>(tile as u16, a, at, w, 4 + skip as u16),
         5 => upload::<5>(tile as u16, a, at, w, 7),
         6 => upload::<6>(tile as u16, a, at, w, 6),
         7 => upload::<7>(tile as u16, a, at, w, 7),
+        10 => upload::<10>(tile as u16, a, at, w, 10),
         9 => upload::<9>(tile as u16, a, at, w, 9),
         _ => upload_slow(tile, attribute, at, w, h, skip),
     }
@@ -187,7 +214,7 @@ unsafe fn upload<const H: u16>(mut tile: u16, a: u16, mut at: u16, mut width: u1
         }
         if H > 1 {
             put(tile + 1);
-            put(if H == 2 && a >> 8 != 231 {
+            put(if H == 2 && a >> 8 >= 164 && a >> 8 < 197 {
                 a + (33 << 8)
             } else {
                 a
@@ -219,6 +246,10 @@ unsafe fn upload<const H: u16>(mut tile: u16, a: u16, mut at: u16, mut width: u1
         }
         if H > 8 {
             put(tile + 8);
+            put(a);
+        }
+        if H > 9 {
+            put(tile + 9);
             put(a);
         }
         tile += pitch;
@@ -344,13 +375,7 @@ unsafe fn sample(z: u16) -> u16 {
 }
 #[inline(always)]
 fn curve(v: u16) -> i16 {
-    let mut b = (v & 31) as i16;
-    if b >= 14 {
-        b -= 14
-    } else if b >= 7 {
-        b -= 7
-    }
-    b - 3
+    (v & 7) as i16 - 3
 }
 #[no_mangle]
 pub unsafe extern "C" fn ir68_init() {
@@ -377,7 +402,7 @@ unsafe fn start() {
         for _ in 0..20 {
             put(64);
         }
-        addr(head + 22);
+        addr(head + 43);
         for _ in 0..20 {
             put(64);
         }
@@ -401,6 +426,9 @@ unsafe fn start() {
     for i in 0..20u16 {
         let p = &mut *car(i);
         *p = EMPTY;
+        *core::ptr::addr_of_mut!(SUBSTEP)
+            .cast::<u16>()
+            .add(i as usize) = 0;
         *core::ptr::addr_of_mut!(ORDER).cast::<u16>().add(i as usize) = 19 - i;
         p.x = side;
         side = -side;
@@ -425,7 +453,21 @@ static mut PATHS: [ir68_race::Rival; 20] = [ir68_race::Rival {
     goal: 0,
     cooldown: 0,
 }; 20];
+// Separate substeps keep the 16-byte Driver ABI used by IR68 contacts.
+static mut SUBSTEP: [u16; 20] = [0; 20];
 const END: u16 = 16384;
+// Same cruise limits and lane targets for all rivals, evaluated offline.
+static TARGETS: [u8; 160] = {
+    let mut t = [0; 160];
+    let mut i = 0;
+    while i < 160 {
+        t[i] =
+            (156 + (((i >> 3) * 13) & 31) - ((i & 7) as i16 - 3).unsigned_abs() as usize * 4) as u8;
+        i += 1;
+    }
+    t
+};
+static LANES: [i16; 4] = [-55, 0, 55, 55];
 // Same centrifugal term as 0.8.10, tabulated for the 68000.
 static FORCE: [i8; 112] = {
     let mut t = [0; 112];
@@ -453,27 +495,42 @@ unsafe extern "C" fn drive<const AI: bool>(i: u16, key: u16, edge: u16) {
     let bend = curve(sample(p.z));
     let mut turn = 0;
     let push = if ai {
-        p.speed < 156 + ((i * 13) & 31) as i16 - bend.abs() * 4
+        p.speed < *TARGETS.get_unchecked(((i << 3) + (bend + 3) as u16) as usize) as i16
     } else {
         key & 16 != 0
     };
-    if !ai && key & 32 != 0 {
-        p.speed -= 6;
-        p.brake = 20
-    } else if p.x.abs() > 108 && p.speed > 68 {
-        p.speed -= 4;
-        p.brake = 0
+    let index = p.speed as usize;
+    let braking = !ai && key & 32 != 0;
+    let step = if braking {
+        motor::BRAKE + *motor::COAST.get_unchecked(index)
+    } else if (p.x + 108) as u16 > 216 && p.speed > 68 {
+        motor::GRASS
     } else if push {
-        p.speed += if p.speed < 90 { 3 } else { 1 };
-        p.brake = 0
+        *motor::ACCEL.get_unchecked(index)
     } else {
-        p.speed -= 1;
-        p.brake = 0
-    }
-    p.speed = p.speed.clamp(0, 230);
+        *motor::COAST.get_unchecked(index)
+    };
+    p.brake = if braking { 20 } else { 0 };
+    // Low byte: fractional km/h. High byte: carry in sixteenths of z.
+    let rem = core::ptr::addr_of_mut!(SUBSTEP)
+        .cast::<u16>()
+        .add(i as usize);
+    let old = *rem;
+    let part = (old & 255) as i16 + step;
+    let speed = p.speed + (part >> 8);
+    // Rivals always accelerate below 69 and coast from at most 187.
+    // Contacts can only reduce speed, so they cannot touch either limit.
+    p.speed = if ai { speed } else { speed.clamp(0, 230) };
+    let distance = (old >> 8) + p.speed as u16;
+    *rem = ((distance & 15) << 8)
+        | if !ai && (speed < 0 || speed >= 230) {
+            0
+        } else {
+            part as u16 & 255
+        };
     if ai {
         let driver = &*car(0);
-        let path = (((i + (p.z >> 10)) & 3) as i16 - 1).min(1) * 55;
+        let path = *LANES.get_unchecked(((i + (p.z >> 10)) & 3) as usize);
         let ai_state = &mut *core::ptr::addr_of_mut!(PATHS)
             .cast::<ir68_race::Rival>()
             .add(i as usize);
@@ -508,7 +565,7 @@ unsafe extern "C" fn drive<const AI: bool>(i: u16, key: u16, edge: u16) {
     if p.speed > 0 {
         let force = *FORCE.get_unchecked((((bend + 3) << 4) + (p.speed >> 4)) as usize) as i16;
         p.x = (p.x + turn * 4 - force).clamp(-130, 130);
-        p.z += ((p.speed as u16 + 8) >> 4).max(1);
+        p.z += distance >> 4;
         if p.z >= END {
             LOTUS.rank += 1;
             p.place = LOTUS.rank;
@@ -757,7 +814,6 @@ unsafe extern "C" fn lamps(steer: u16, view: u16, split: u16, height: u16) {
     let split = split != 0;
     let horizon = height as i16;
     let steer = steer as i16;
-    let cockpit = view == 2 || view == 3;
     let pose = (steer + 4) as u16;
     let mut frame = pose;
     let center = if view == 4 {
@@ -768,27 +824,18 @@ unsafe extern "C" fn lamps(steer: u16, view: u16, split: u16, height: u16) {
         static CHASE_SHIFT: [i16; 9] = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
         *CHASE_SHIFT.get_unchecked(pose as usize)
     };
-    let tile = if cockpit {
-        DASH_LIGHTS - SAVED
-            + if split {
-                216 + frame as u32 * 8
-            } else {
-                frame as u32 * 24
-            }
-    } else {
-        BEAMS - SAVED
-            + if split {
-                864 + frame as u32 * 16
-            } else {
-                frame as u32 * 48
-            }
-    };
+    let tile = BEAMS - SAVED
+        + if split {
+            864 + frame as u32 * 16
+        } else {
+            frame as u32 * 48
+        };
     draw(
         tile,
         231,
-        (if cockpit { 128 } else { 96 }) + center,
+        96 + center,
         horizon + if split { 4 } else { 14 },
-        if cockpit { 4 } else { 8 },
+        8,
         if split { 2 } else { 6 },
     );
 }
@@ -809,6 +856,56 @@ unsafe extern "C" fn position(id: u16) -> u16 {
     }
     *slot
 }
+// Both forward cameras share the first 112 scanlines of player one's
+// projection. Solo uses the remaining lines for the car interior.
+#[inline(never)]
+unsafe extern "C" fn panel(id: u16, y: i16) {
+    let p = &*car(id);
+    let duo = LOTUS.players == 2;
+    let top = y + 80;
+    let h = if duo { 2 } else { 9 };
+    if p.view == 2 {
+        let (tile, palette) = if LOTUS.course == 24 {
+            (if duo { OPEN_DUO } else { OPEN }, 7)
+        } else {
+            (if duo { NOSE_DUO } else { NOSE }, 5)
+        };
+        draw(tile, palette, 0, top - 16, 20, h + 1);
+        return;
+    }
+    let gas = (if id == 0 { LOTUS.last } else { LOTUS.other }) & 48 == 16;
+    let rev = if LOTUS.time < 150 && gas {
+        motor::BLIP as u16
+    } else {
+        motor::instrument(p.speed, gas) & 255
+    };
+    let speed = (p.speed as u16 + 2) >> 2;
+    if duo {
+        // All twenty strips are chained. Change only the tile source at
+        // the two dials, leaving the SCB3 and SCB4 chain uninterrupted.
+        let first = FIRST + PAGE - 1;
+        let list = core::ptr::addr_of_mut!(YLIST)
+            .cast::<u16>()
+            .add((FIRST - 1) as usize);
+        *list = ((504 - top) as u16) << 7 | 2;
+        for i in 1..20 {
+            *list.add(i) = 64;
+        }
+        FIRST += 20;
+        addr(0x8400 + first);
+        put(0);
+        let at = first << 6;
+        upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at, 8, 2);
+        upload::<2>(TACH_DUO as u16 + rev * 4, 0x600, at + 512, 2, 2);
+        upload::<2>(SPEEDO_DUO as u16 + speed * 4, 0x600, at + 640, 2, 2);
+        upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 8, 2);
+    } else {
+        draw(LEFT_TRIM, 6, 0, top, 5, 9);
+        draw(TACH + (rev * 45) as u32, 6, 80, top, 5, 9);
+        draw(SPEEDO + (speed * 45) as u32, 6, 160, top, 5, 9);
+        draw(RIGHT_TRIM, 6, 240, top, 5, 9);
+    }
+}
 unsafe fn render(id: u16) {
     let pos = position(id);
     let view_start = FIRST;
@@ -825,8 +922,10 @@ unsafe fn render(id: u16) {
     let clouds = *PARALLAX.0.as_ptr().cast::<u16>().add(heading as usize);
     let plane = SKIES - SAVED + LOTUS.course as u32 * 440;
     let sky = plane + ((clouds >> 4) * 7) as u32;
-    let horizon = if split { 68 + (rise >> 1) } else { 96 + rise };
-    let depth = if split { 40 } else { 124 };
+    let cockpit = p.view == 2 || p.view == 3;
+    let low = split || cockpit;
+    let horizon = if low { 68 + (rise >> 1) } else { 96 + rise };
+    let depth = if low { 40 } else { 124 };
     // Keep the near point fixed to the driver's exact position. Compensate
     // the camera's fine scroll at the vanishing point with the bend index.
     let lane = ((p.x + 8) >> 4).clamp(-8, 8);
@@ -835,16 +934,24 @@ unsafe fn render(id: u16) {
     let mirrored = turn < 0;
     let side = if mirrored { -lane } else { lane };
     let idx = ((turn.abs() * 17 + 8 + side) * 4) as u16 + ((p.z >> 4) & 3);
-    let base = if split { SPLIT } else { ASPHALT };
-    let pitch = if split { 63 } else { 189 };
+    let base = if low { SPLIT } else { ASPHALT };
+    let pitch = if low { 63 } else { 189 };
     let flag = if mirrored { 0x8000 } else { 0 };
     draw(
-        sky + if split { 2 } else { 0 },
+        sky + if low { 2 } else { 0 },
         52 + LOTUS.course,
         -((clouds & 15) as i16),
-        if split { y } else { rise - 8 },
+        if low { y } else { rise - 8 },
         21,
-        if split { 5 } else { 7 },
+        if low { 5 } else { 7 },
+    );
+    draw(
+        base - SAVED + idx as u32 * pitch,
+        (if p.z & 64 == 0 { 88 } else { 128 }) + LOTUS.course + flag,
+        -8 - fine,
+        y + horizon,
+        21,
+        if low { 3 } else { 9 },
     );
     draw(
         plane + 280 + ((heading >> 4) * 2) as u32,
@@ -854,17 +961,35 @@ unsafe fn render(id: u16) {
         21,
         2,
     );
-    draw(
-        base - SAVED + idx as u32 * pitch,
-        (if p.z & 64 == 0 { 88 } else { 128 }) + LOTUS.course + flag,
-        -8 - fine,
-        y + horizon,
-        21,
-        if split { 3 } else { 9 },
-    );
-    let cockpit = p.view == 2 || p.view == 3;
     if LOTUS.course == 24 {
-        lamps(p.steer as u16, p.view, split as u16, (y + horizon) as u16);
+        if cockpit {
+            // Extend the ridge by 32 lines and supply a separate palette.
+            // Keep the 16-pixel fine scroll out of the projected beams.
+            let slope = if rise < -3 {
+                0u16
+            } else if rise >= 4 {
+                2
+            } else {
+                1
+            };
+            let phase =
+                ground_light::Atlas::<3, 9, 16>::index(slope, (p.steer + 4) as u16, heading & 15);
+            let tile = DASH_LIGHTS - SAVED + (phase * 42) as u32;
+            let head = view_start + 41;
+            *core::ptr::addr_of_mut!(YLIST)
+                .cast::<u16>()
+                .add(head as usize) += 2;
+            let at = ((PAGE + head) << 6) + 4;
+            upload::<2>(
+                tile as u16,
+                0xe800 | (((tile >> 16) as u16) << 4),
+                at,
+                21,
+                2,
+            );
+        } else {
+            lamps(p.steer as u16, p.view, split as u16, (y + horizon) as u16);
+        }
     }
 
     let kind = t >> 5;
@@ -1022,7 +1147,10 @@ unsafe fn render(id: u16) {
                         l < 3 || FIRST + 18 <= limit
                     }))
             {
-                vehicle(x, y + foot, size, yaw as u16, j + q.brake, limit);
+                // Low traffic follows the 34 high-camera sizes, 21 poses
+                // per size. In duo vehicle() already selects the low bank.
+                let bank_size = if cockpit && !split { size + 34 } else { size };
+                vehicle(x, y + foot, bank_size, yaw as u16, j + q.brake, limit);
             }
         }
     }
@@ -1043,18 +1171,7 @@ unsafe fn render(id: u16) {
             id + p.brake,
             189,
         ),
-        _ => {
-            let step = (p.speed >> 5).min(5);
-            let index = if split { 12 } else { 0 };
-            draw(
-                NOSE + ((index + 6 * (p.view as i16 - 2) + step) * 80) as u32,
-                5,
-                0,
-                y + height - 64,
-                20,
-                4,
-            );
-        }
+        _ => panel(id, y),
     }
     let row = id * 14;
     number(4, row, p.speed as u16);
@@ -1079,7 +1196,7 @@ unsafe fn render(id: u16) {
         text(16, row + if split { 5 } else { 10 }, 0, b"\0\0\0\0\0");
     }
     if !split {
-        let dial = *motor::DIAL.get_unchecked(p.speed as usize);
+        let dial = motor::instrument(p.speed, LOTUS.last & 48 == 16);
         text(6, 1, 2, &[48 + (dial >> 12) as u8]);
         let bars = if LOTUS.time < 150 && LOTUS.last & 48 == 16 {
             4
@@ -1166,7 +1283,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.13");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.14");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
@@ -1309,10 +1426,18 @@ unsafe extern "C" fn engine(now: u16, keys: u16, other: u16) {
         let level = if p.place != 0 {
             motor::PARK
         } else if LOTUS.time < 150 {
-            if gas { motor::IDLE + motor::LOAD + motor::BLIP } else { motor::IDLE }
+            if gas {
+                motor::IDLE + motor::LOAD + motor::BLIP
+            } else {
+                motor::IDLE
+            }
         } else {
-            let rev = motor::IDLE + *motor::DIAL.get_unchecked(p.speed as usize) as u8;
-            if gas { rev + motor::LOAD } else { rev }
+            let rev = motor::IDLE + motor::instrument(p.speed, gas) as u8;
+            if gas {
+                rev + motor::LOAD
+            } else {
+                rev
+            }
         };
         level | ((id as u8) << 7)
     };

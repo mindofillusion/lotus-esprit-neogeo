@@ -260,3 +260,43 @@ pub fn light_axis(steer: i32, classic: bool, d: i32) -> i32 {
     };
     yaw * (150 - d) / 410
 }
+
+// Invert the low road projection (focal length 72, camera height 40).
+// Each fan grows in world space, ending in a rounded cap. Both share the
+// steering tangent. The inner edges meet before the beams fade in the distance.
+pub fn forward_beam(x: i32, y: i32, near: i32, steer: i32) -> i32 {
+    if y <= 3 {
+        return 0;
+    }
+    use crate::ground_light::bake::{Camera, Source};
+    let road = Camera {
+        focal: 72.,
+        height: 40.,
+    };
+    let lamps = [-72., 72.].map(|x| Source {
+        origin: [x, 0.],
+        tangent: steer as f32 * 0.035,
+        radius: 30.,
+        spread: 0.78,
+        range: 575.,
+        cap: 260.,
+        fade_from: 124.2,
+        fade_length: 690.,
+    });
+    let edge = ((near + 9 - y) as f32 / 8.).clamp(0., 1.);
+    (15. * road.sample(x as f32, y as f32, &lamps) * edge + 0.5) as i32
+}
+#[test]
+fn forward_sources() {
+    for near in [14, 18, 22] {
+        assert_eq!(forward_beam(0, 4, near, 0), 0);
+        assert!(forward_beam(0, 10, near, 0) > 6);
+        assert!(forward_beam(33, 18, near, 0) > forward_beam(0, 18, near, 0));
+        for y in 0..32 {
+            for x in -160..160 {
+                assert_eq!(forward_beam(x, y, near, 3), forward_beam(-x, y, near, -3));
+            }
+        }
+        assert!(forward_beam(30, 10, near, 4) > forward_beam(-30, 10, near, 4));
+    }
+}

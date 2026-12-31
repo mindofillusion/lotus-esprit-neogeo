@@ -1,0 +1,17 @@
+target/neo/Lotus-the-tribute.neo: OK
+duo flips 760 fps 49.979 peak 91
+SUCCESS 84517 93
+SUCCESS 84514 69
+Counter({'pairs': 70747, 'frames': 12198}) []
+Counter({'pairs': 74530, 'frames': 12648}) []
+33 82854 69990 49.9964
+33 82845 69912 49.9461
+flips 1521 vblanks 1800 fps 50.012 sky/ridge positions 461 different views 0
+flips 1521 vblanks 1800 fps 50.012 sky/ridge positions 460 different views 658
+result extra=false players=1 finish=33 unresolved=0 steps=1169745 slow=10032 stopped1s=0 max_stopped=10 retreats=485 hits=752 following=106207 passes=3329
+result extra=false players=2 finish=33 unresolved=0 steps=1101514 slow=9504 stopped1s=0 max_stopped=10 retreats=253 hits=647 following=97676 passes=3587
+result extra=true players=1 finish=33 unresolved=0 steps=1163836 slow=10032 stopped1s=0 max_stopped=10 retreats=1325 hits=834 following=56861 passes=2989
+result extra=true players=2 finish=33 unresolved=0 steps=1098620 slow=9504 stopped1s=0 max_stopped=10 retreats=1303 hits=612 following=45554 passes=2420
+test result: ok. 338 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+23d9e00c660e64b2c2a677d3544c8cb495a78bb307ef8d6ff74a672d01b3e3f4  target/neo/Lotus-the-tribute.neo

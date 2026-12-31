@@ -95,31 +95,33 @@ pub fn export_neo(out: &std::path::Path) {
     a.mark("CREDITS");
     v.picture(include_bytes!("../data/ui1.rgb"), 1);
     a.image(320, 224, &logo, &v.pixels);
-    let instruments = [
-        0, 0x03040a, 0x161624, 0x333548, 0x697287, 0x99b0bc, 0xeaf0e4, 0xffcd30, 0x530010,
-        0x990009, 0xe01311, 0xff5030, 0x1c742c, 0x67d329, 0x1669bd, 0x34c7f5,
-    ];
-    a.palette(5, &instruments);
-    a.mark("NOSE");
-    for small in [false, true] {
-        for cabin in [false, true] {
-            for step in 0..6 {
-                v.pixels.fill(0x1000000);
-                v.onboard(
-                    step * 42,
-                    step.max(1),
-                    0,
-                    if small { 112 } else { 224 },
-                    cabin,
-                );
-                a.image(
-                    320,
-                    64,
-                    &instruments,
-                    &rect(&v, 0, if small { 48 } else { 160 }, 320, 64),
-                );
+    a.palette(5, &panel::PAINT);
+    a.palette(6, &panel::LEATHER);
+    a.palette(7, &panel::NIGHT);
+    for duo in [false, true] {
+        let h = if duo { 32 } else { 144 };
+        let w = if duo { 32 } else { 80 };
+        let side = 160 - w;
+        let suffix = if duo { "_DUO" } else { "" };
+        a.mark(&format!("NOSE{suffix}"));
+        a.tiles(320, h + 16, &panel::bonnet(duo, false));
+        a.mark(&format!("OPEN{suffix}"));
+        a.tiles(320, h + 16, &panel::bonnet(duo, true));
+        let mut strip = |label: &str, x: usize, width: usize, count: i32| {
+            a.mark(&format!("{label}{suffix}"));
+            for step in 0..count {
+                let frame = panel::cockpit(duo, step * 4, step);
+                let pixels: Vec<_> = frame
+                    .chunks_exact(320)
+                    .flat_map(|row| row[x..x + width].iter().copied())
+                    .collect();
+                a.tiles(width, h, &pixels);
             }
-        }
+        };
+        strip("LEFT_TRIM", 0, side, 1);
+        strip("TACH", side, w, 55);
+        strip("SPEEDO", 160, w, 59);
+        strip("RIGHT_TRIM", 160 + w, side, 1);
     }
     for j in 0..40 {
         a.palette(j + 8, &rear::palette(j % 20, j >= 20));
@@ -279,7 +281,7 @@ pub fn export_neo(out: &std::path::Path) {
                 4 | 8 => 3,
                 _ => 0,
             };
-            tracks.push((curve + grade * 7 + tree * 32) as u8);
+            tracks.push((curve + grade * 8 + tree * 32) as u8);
         }
         // Preserve the physics samples. Smooth the visible road independently
         // across the lap boundary. One record for eight units of distance.
@@ -380,19 +382,11 @@ pub fn export_neo(out: &std::path::Path) {
             0x5b6065, 0x666969, 0x737371, 0x818076, 0x918d7b, 0x9d987e, 0xada582,
         ],
     );
-    // The dashboard consumes 20 strips. Its narrower beam always leaves
-    // at least seven free columns for a full-width approaching rival.
-    for dashboard in [false, true] {
-        if dashboard {
-            a.mark("DASH_LIGHTS");
-        }
-        let width = if dashboard { 64 } else { 128 };
+    {
+        let width = 128;
         for split in [false, true] {
             let h = if split { 32 } else { 96 };
             for classic in [false, true] {
-                if dashboard && classic {
-                    continue;
-                }
                 for steering in -4..=4 {
                     let mut beam = vec![0u8; width * h];
                     for y in 0..h {
@@ -449,8 +443,45 @@ pub fn export_neo(out: &std::path::Path) {
         }
     }
 
-    assert!(a.c.len() <= 32 * 1024 * 1024);
-    println!("C-ROM {} bytes", a.c.len());
+    // The cockpit shares the mountain columns. The two additional rows
+    // cover the road *before* traffic, at no cost in sprite columns.
+    // 16 scroll phases decouple the cones from the moving background.
+    a.mark("DASH_LIGHTS");
+    a.palette(
+        232,
+        &[
+            0, 0x151f26, 0x19262c, 0x202c32, 0x263336, 0x303b3c, 0x394343, 0x434c48, 0x4c554d,
+            0x565e53, 0x64695b, 0x727461, 0x827f6b, 0x958f77, 0xa39e86, 0xb6ac92,
+        ],
+    );
+    let start = a.c.len();
+    for (slope, near) in [22, 18, 14].into_iter().enumerate() {
+        for steer in -4..=4 {
+            for scroll in 0..16 {
+                let phase = ground_light::Atlas::<3, 9, 16>::checked_index(
+                    slope as u16,
+                    (steer + 4) as u16,
+                    scroll as u16,
+                )
+                .unwrap();
+                assert_eq!(a.c.len() - start, phase as usize * 42 * 128);
+                let mut pixels = vec![0; 336 * 32];
+                for y in 0..32i32 {
+                    for x in 0..320i32 {
+                        let value = art::forward_beam(x - 160, y, near, steer);
+                        let spot = [0, 12, 3, 15, 8, 4, 11, 7, 2, 14, 1, 13, 10, 6, 9, 5]
+                            [((x & 3) + 4 * (y & 3)) as usize];
+                        if value > 0 && spot < 2 + value * 2 / 3 {
+                            pixels[(y * 336 + scroll + x) as usize] = value as u8;
+                        }
+                    }
+                }
+                a.tiles(336, 32, &pixels);
+            }
+        }
+    }
+    // link.py enforces the 32 MiB limit on video.bin after packing.
+    println!("C-ROM before packing {} bytes", a.c.len());
     std::fs::write(out.join("c1.bin"), a.c).unwrap();
     std::fs::write(out.join("pal.bin"), a.pal).unwrap();
     std::fs::write(out.join("track.bin"), tracks).unwrap();

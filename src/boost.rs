@@ -4,38 +4,12 @@
 //! pressure measurements. No waveform is generated.
 use std::path::Path;
 
-const CURVE: &[(i32, i32)] = &[
-    (1000, 88),
-    (1500, 170),
-    (2000, 232),
-    (2500, 288),
-    (3000, 327),
-    (3500, 349),
-    (3900, 354),
-    (4500, 350),
-    (5000, 342),
-    (5500, 331),
-    (6000, 312),
-    (6250, 300),
-    (6500, 289),
-    (6750, 278),
-    (7000, 264),
-];
-
-fn torque(rpm: i32) -> i32 {
-    for pair in CURVE.windows(2) {
-        let [(a, low), (b, high)] = [pair[0], pair[1]];
-        if rpm <= b {
-            return (low * (b - rpm) + high * (rpm - a) + (b - a) / 2) / (b - a);
-        }
-    }
-    unreachable!("outside the engine range")
-}
+use crate::motor::{power_tenths, torque};
 
 fn controls(rpm: i32) -> [u8; 2] {
     let nm = torque(rpm);
     // Shaft power in tenths of a kW. 197 kW at 6500 rpm on the SE.
-    let power = (nm * rpm + 477) / 955;
+    let power = power_tenths(rpm);
     // Drive turbine speed by power under load; trim the exhaust carriers
     // around peak torque, in 0.75 dB steps. The Z80 adds its own inertia.
     let turbine = (((power - 600) * 130 + 685) / 1370).clamp(0, 130);

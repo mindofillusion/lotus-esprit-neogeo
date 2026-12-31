@@ -61,6 +61,102 @@ def active():
  return bool(C.c_uint16.from_address(d.vram()+0x10402).value)
 def bot(p,x):
  return 16|(4 if p[1]>x+7 else 8 if p[1]<x-7 else 0)
+if 'windscreen' in sys.argv:
+ d.audio25.restype=C.c_void_p
+ duo='duo' in sys.argv
+ if duo:press(32)
+ if 'dark' in sys.argv:
+  for _ in range(9):press(4)
+ press(16)
+ for _ in range(2):press(0x4040 if duo else 64)
+ if duo:press(0x4000)
+ while state[3]<170:tick(0x1010 if duo else 16)
+ prefix=('night' if 'dark' in sys.argv else 'day')+('-duo' if duo else '-solo')
+ path=Path('target/neo',prefix)
+ with path.with_suffix('.bgra').open('wb') as stream,path.with_suffix('.s16').open('wb') as sound:
+  record=stream
+  for t in range(600 if duo else 840):
+   a=bot(me,-44 if duo else -6)
+   b=bot(peer,44) if duo else 0
+   if t==420 and not duo:a|=64
+   if t==300 and duo:a|=64;b|=64
+   tick(a|b<<8)
+   sound.write(C.string_at(d.audio25(),d.count25()*2))
+   if t in (40,120,190,265,330,401,490,546,630,760,820):
+    snap(prefix+'-'+str(t))
+  record=None
+ assert peak<=96
+ print('peak',peak)
+ sys.exit(0)
+if 'forward' in sys.argv:
+ # Hold the same grid through the countdown to compare J1 and solo.
+ pair='duo' in sys.argv
+ if pair:press(32)
+ if 'dark' in sys.argv:
+  for _ in range(9):press(4)
+ press(16)
+ profiles=Path('target/neo/profile.bin').read_bytes()
+ for view,name in ((2,'bonnet'),(3,'panel')):
+  for case,grade in enumerate((0,-8,8)):
+   course=profiles[state[1]*4096:][:4096]
+   z=min(range(1024),key=lambda j:abs(struct.unpack_from('b',course,j*4+1)[0]-grade))*8
+   grid=bytearray()
+   for i in range(20):
+    dz,x={0:(0,0),1:(65,76),2:(145,-64),3:(282,15)}.get(i,(1100+80*i,0))
+    grid.extend(struct.pack('>Hhhh4H',z+dz,x,[138,68,181][case],0,view,0,0,0))
+   C.memmove(d.workram()+ram_base+16,bytes(grid),len(grid))
+   go(7)
+   assert me[4]==view and state[3]<150
+   key=name+('-night' if 'dark' in sys.argv else '-day')+str(case)
+   snap(key+('-duo' if pair else '-solo'))
+   # Exclude HUD and countdown lettering. Compare raw BGRA before PNG encoding.
+   visible=C.string_at(pic+16*1280,24*1280)+C.string_at(pic+48*1280,32*1280)
+   path=Path('target/neo',key+'.raw')
+   if pair:assert path.read_bytes()==visible,key
+   else:path.write_bytes(visible)
+ if 'dark' in sys.argv:
+  def constant(file,key):
+   return int(Path('target/neo',file).read_text().split('const '+key+':u32=')[1].split(';')[0])
+  start=constant('tiles.rs','DASH_LIGHTS')-constant('layout.rs','SAVED')
+  def word(at):
+   return C.c_uint16.from_address(d.vram()+at*2).value
+  for pose in range(9):
+   C.memmove(d.workram()+ram_base+16+6,struct.pack('>hH',pose-4,2),4)
+   go(5)
+   assert state[3]<150
+   ridge=(1 if active() else 189)+42
+   for col in range(21):
+    at=(ridge+col)*64+4
+    code=word(at)+((word(at+1)&0xf0)<<12)
+    phase,offset=divmod(code-start,42)
+    assert 0<=phase<432 and phase//16%9==pose and offset==col*2
+    assert word(at+1)>>8==232 and word(at+2)==word(at)+1
+  print('Verified 9 steering angles across all 21 columns')
+ sys.exit(0)
+if 'dyno' in sys.argv:
+ # Clear the road before the start. Only normal pad input after the countdown.
+ press(16)
+ for i in range(1,20):
+  C.memmove(d.workram()+ram_base+16+16*i+14,b'\0\1',2)
+ targets=[66,100,104,142,180,200,230]
+ for _ in range(2100):
+  tick(bot(me,0))
+  assert state[0]==1 and abs(me[1])<=108 and not me[7],(state,me)
+  if me[2]>=targets[0]:
+   target=targets.pop(0)
+   ticks=state[3]-149
+   print(target,ticks,ticks/50,me)
+   if target==100:assert 249<=ticks<=251
+   if not targets:break
+ assert not targets
+ coast=me[2]
+ go(24)
+ assert 220<me[2]<coast
+ coast=me[2]
+ go(24,32)
+ assert me[2]<coast-10
+ print('Coast then brake',coast,me[2])
+ sys.exit(0)
 if 'motor' in sys.argv:
  # Raw Geolith audio: count25 is the number of interleaved signed words.
  import array
@@ -86,16 +182,16 @@ if 'motor' in sys.argv:
   if 'video' in sys.argv:record=stream
   menu=window(22)
   step_sound(16)
-  for t in range(960):
+  for t in range(1680):
    a=bot(me,-44 if duo else -6)
    b=bot(peer,44) if duo else 0
    if t<66 or 115<=t<156:a=0
    if 60<=t<131 and duo:b=0
-   if 377<=t<416:a=32
-   if 570<=t<645:a=0
-   if 748<=t<802:a=32
-   if duo and 490<=t<530:b=32
-   if t in (316,685):a|=64
+   if 900<=t<963:a=32
+   if 660<=t<715:a=0
+   if 1340<=t<1390:a=32
+   if duo and 1080<=t<1140:b=32
+   if t in (316,685,1090,1400):a|=64
    step_sound(a,b)
   step_sound(128)
   pause=window(35)
@@ -130,13 +226,19 @@ def check_lamps():
    page=(1 if active() else 189)+94*player
    head=page+63
    code=word(head*64)+((word(head*64+1)&0xf0)<<12)
-   cabin=code>=dashboard
-   if cabin:step,rem=divmod(code-dashboard-(216 if pair else 0),8 if pair else 24)
-   else:step,rem=divmod(code-base-(864 if pair else 0),16 if pair else 48)
+   ridge=page+42
+   if word(0x8200+ridge)&63==4:
+    row=ridge*64+4
+    code=word(row)+((word(row+1)&0xf0)<<12)
+    phase,rem=divmod(code-dashboard,42)
+    assert rem==0 and 0<=phase<432 and word(row+1)>>8==232,(n,code,phase)
+    assert phase%16==(-(word(0x8400+ridge)>>7))%16
+    continue
+   step,rem=divmod(code-base-(864 if pair else 0),16 if pair else 48)
    assert rem==0 and 0<=step<18,(n,code,step)
    x=word(0x8400+head)>>7
    offset=([-16,-12,-8,-4,0,4,8,12,16]+[-27,-17,-10,-3,0,3,10,17,27])[step]
-   assert x==(128 if cabin else 96)+offset,(n,x,step)
+   assert x==96+offset,(n,x,step)
    if step<9:continue
    first=64*(1428+9*int(pair)+step-9)
    count=struct.unpack_from('>H',records,first)[0]

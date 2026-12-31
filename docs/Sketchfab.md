@@ -33,3 +33,9 @@ La vue Poursuite partage la banque à 12° avec le trafic. La ROM convertit les 
 ## Contrôles
 
 La commande `cargo test --release --locked --offline` vérifie les dimensions des poses, les contacts des pneus, les palettes et les angles des phares. La [galerie Neo Geo](../README.md#voitures-et-caméras) montre les cinq caméras sous Geolith.
+
+## Capot · 0.8.14
+
+Le [rendu depuis le pare-brise](../art/bonnet.png) provient du même modèle de esprit3d.website, sous CC BY 4.0. Pour le reproduire dans le visualiseur, utiliser la position (−70, 0, 98) et la cible (−190, 0, 98). La prise initiale de 960 × 936 à 77,62° est étendue à 960 × 1 164 à 90,013° pour inclure la base du pare-brise sans déplacer la caméra ni étirer la carrosserie.
+
+Le convertisseur [bonnet.cjs](../tools/bonnet.cjs) lit le rendu transparent à partir de la ligne 796 et le réduit à l’échelle 1/3. Les six ouvertures suivent le modèle. La palette, le petit écusson et les deux blocs relevés de nuit relèvent de l’adaptation en pixel art. Avec pngjs 7, lancer `node tools/bonnet.cjs` depuis la racine pour refaire `data/bonnet.idx`. La reconstruction habituelle utilise directement ce fichier.

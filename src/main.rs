@@ -1,11 +1,14 @@
 //! Offline Neo Geo tile and course compiler. No runtime or windowing library.
 mod art;
-mod boost;
 #[cfg(test)]
 mod body;
-#[cfg(test)]
+mod boost;
+#[path = "../neo/ir68/ground_light.rs"]
+mod ground_light;
+#[allow(dead_code)]
 #[path = "../neo/motor.rs"]
 mod motor;
+mod panel;
 mod rear;
 mod ridges;
 mod tracks;
@@ -35,17 +38,6 @@ impl Canvas {
     fn new() -> Self {
         Self {
             pixels: vec![0; 320 * 224],
-        }
-    }
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
-        let l = x.clamp(0, 320) as usize;
-        let r = (x + w).clamp(0, 320) as usize;
-        if l >= r {
-            return;
-        }
-        for j in y.max(0)..(y + h).min(224) {
-            let k = j as usize * 320;
-            self.pixels[k + l..k + r].fill(c)
         }
     }
     // Pre-rendered lettering keeps the title independent of installed fonts.
@@ -117,133 +109,6 @@ impl Canvas {
     }
 
     // Dashboard gear digits 1–5 from the public-domain font8x8 basic set.
-    fn digit(&mut self, x: i32, y: i32, gear: i32) {
-        const DIGITS: [[u8; 7]; 5] = [
-            [12, 14, 12, 12, 12, 12, 63],
-            [30, 51, 48, 28, 6, 51, 63],
-            [30, 51, 48, 28, 48, 51, 30],
-            [56, 60, 54, 51, 127, 48, 120],
-            [63, 3, 31, 48, 48, 51, 30],
-        ];
-        for (row, bits) in DIGITS[gear as usize - 1].iter().enumerate() {
-            for col in 0..8 {
-                if bits & (1 << col) != 0 {
-                    self.rect(x + col, y + row as i32, 1, 1, SUN);
-                }
-            }
-        }
-    }
-    fn dial(&mut self, x: i32, y: i32, r: i32, frac: i32, top: i32) {
-        for j in -r..=r {
-            for i in -r..=r {
-                let d = j * j + i * i;
-                if d <= r * r && y + j >= top {
-                    self.rect(
-                        x + i,
-                        y + j,
-                        1,
-                        1,
-                        if d >= (r - 1) * (r - 1) {
-                            0x87919b
-                        } else {
-                            0x10121a
-                        },
-                    );
-                }
-            }
-        }
-        for mark in 0..=10 {
-            let a = mark as f32 * 0.47 - 2.35;
-            self.rect(
-                x + ((r - 3) as f32 * a.sin()).round() as i32,
-                y - ((r - 3) as f32 * a.cos()).round() as i32,
-                1,
-                2,
-                if mark > 8 { 0xff5030 } else { ICE },
-            );
-        }
-        let a = frac.clamp(0, 100) as f32 * 0.047 - 2.35;
-        for n in 0..r - 3 {
-            self.rect(
-                x + (n as f32 * a.sin()).round() as i32,
-                y - (n as f32 * a.cos()).round() as i32,
-                2,
-                2,
-                0xff6820,
-            )
-        }
-        self.rect(x - 1, y - 1, 3, 3, 0xdddfdf);
-    }
-    pub fn onboard(&mut self, speed: i32, gear: i32, y: i32, h: i32, cabin: bool) {
-        let bottom = y + h;
-        let small = h == 112;
-        let size = if small { 18 } else { 31 };
-        let hood = bottom - size;
-        for n in 0..size {
-            let edge = 102 + n * 2;
-            self.rect(
-                140 - edge,
-                hood + n,
-                2 * edge,
-                1,
-                rgb(if n < 2 {
-                    0xf74
-                } else if n < size / 3 {
-                    0xe21
-                } else {
-                    0xc11
-                }),
-            );
-            for s in [-1, 1] {
-                let x = 140 + s * (edge - 17);
-                self.rect(x - 3, hood + n, 4, 1, 0xff6530);
-                self.rect(x + 2, hood + n, 2, 1, 0x8a1111);
-            }
-        }
-        self.rect(137, hood + 3, 7, 4, 0xffd030);
-        self.rect(139, hood + 4, 3, 2, 0x25602b);
-        if !cabin {
-            return;
-        }
-        let height = if small { 29 } else { 50 };
-        let dash = bottom - height;
-        for row in 8..h - height {
-            let edge = (17 - 19 * (row - 8) / (h - height - 8)).max(0);
-            self.rect(0, y + row, edge, 1, 0x171526);
-            self.rect(280 - edge, y + row, edge, 1, 0x171526);
-        }
-        self.rect(0, dash, 320, height, 0x14151d);
-        self.rect(0, dash, 279, 3, 0x514b49);
-        self.rect(0, dash + 4, 279, 2, 0x292739);
-        let r = if small { 10 } else { 17 };
-        let cy = dash + height / 2 + 2;
-        for x in [15, 221] {
-            for k in 0..4 {
-                self.rect(x, cy - 7 + k * 4, 42, 2, 0x41404a);
-            }
-        }
-        self.dial(117, cy, r, speed * 100 / 230, y);
-        self.dial(163, cy, r, speed * 100 / (40 + 38 * gear), y);
-        self.digit(137, cy - 4, gear);
-        let wheel = if small { 41 } else { 56 };
-        let wx = 140;
-        for dx in -wheel..=wheel {
-            let py = bottom + wheel - height - 3 - ((wheel * wheel - dx * dx) as f32).sqrt() as i32;
-            if py < bottom {
-                self.rect(
-                    140 + dx,
-                    py,
-                    1,
-                    5.min(bottom - py),
-                    if (140 + dx - wx).abs() < 2 {
-                        0xffb720
-                    } else {
-                        0x05060b
-                    },
-                );
-            }
-        }
-    }
 }
 #[cfg(test)]
 mod tribute_checks {

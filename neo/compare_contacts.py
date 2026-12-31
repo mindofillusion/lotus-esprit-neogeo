@@ -7,7 +7,7 @@ src=Path('neo/cart.rs').read_text()
 def extract(start,end):
  a=src.index(start)
  return src[a:src.index(end,a)]
-code='mod body;\nstatic TRACKS:&[u8;8448]=include_bytes!("track.bin");\n'+extract('#[derive(Copy, Clone)]','#[no_mangle]\npub unsafe extern "C" fn ir68_init')+extract('const LINE:', '// Match the road atlas')
+code='mod motor; mod body;\nstatic TRACKS:&[u8;8448]=include_bytes!("track.bin");\n'+extract('#[derive(Copy, Clone)]','#[no_mangle]\npub unsafe extern "C" fn ir68_init')+extract('const LINE:', '// Match the road atlas')
 init=extract('    let mut side = -41i16;', 'const LINE:')
 variant="""
             if !human && extra {

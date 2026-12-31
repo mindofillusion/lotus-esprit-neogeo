@@ -15,9 +15,10 @@ for mode in ['solo','duo']:
    gear=sum(v>=z for z in [66,104,142,180])
    gas=key&48==16
    target=2720 if gas and r['time']<150 else max(1080,round(7000*v/[70,115,170,228,287][gear]))
+   if gas and v<27:target=max(target,1700+37*v)
    a.append([v,gear+1,target,gas])
   data.append(a)
-curve=[list(map(int,p)) for p in re.findall(r'\((\d+), (\d+)\),',Path('src/boost.rs').read_text())]
+curve=[list(map(int,p)) for p in re.findall(r'\((\d+), (\d+)\),',Path('neo/motor.rs').read_text().split('const CURVE:',1)[1].split('];',1)[0])]
 assert len(curve)==15
 page="""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lotus | Écoute du moteur</title>
@@ -25,7 +26,7 @@ page="""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewpor
 *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1020px;background:#0a121b;color:#eff4ef;font:16px/1.5 system-ui}h1{font-size:clamp(23px,4vw,36px);margin:7px 0 16px;line-height:1.15}
 small,label{font:600 13px monospace;letter-spacing:1px;color:#90b1c9}audio{width:100%;margin:12px 0}button{background:#1b2b3c;color:#ecf0f3;border:1px solid #49566b;font-size:15px;padding:8px 13px;border-radius:6px;cursor:pointer;margin:4px 5px 4px 0}button:hover,button[aria-pressed=true]{color:#10202a;background:#ffca66}section{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}b{font:600 16px monospace}span{font-size:15px}p{color:#b4cad8;font-size:14px}canvas{width:100%;height:315px;background:#111f2e;border-radius:10px;}#unit{flex:1}
 </style>
-<small>NEO GEO  /  YM2610  /  0.8.13</small>
+<small>NEO GEO  /  YM2610  /  0.8.14</small>
 <h1>Lotus Esprit Turbo SE <span style="color:#ffca66">1990</span></h1>
 <audio id="clip" controls preload="auto" src="data:audio/wav;base64,AUD"></audio>
 <div id="marks"></div>
@@ -37,7 +38,7 @@ small,label{font:600 13px monospace;letter-spacing:1px;color:#90b1c9}audio{width
 <script>
 const frames=FRAMES,curve=CURVE,el=id=>document.getElementById(id),a=el('clip'),g=el('graph'),c=g.getContext('2d'),sel=el('player');
 let which=0;sel.onclick=()=>{which=1-which;draw()};
-const cues=[[.23,'Démarrage'],[1.4,'Coup de gaz'],[3.18,'Montée en régime'],[9.35,'Lever de pied'],[12.4,'Freinage'],[17.66,'Duo'],[24.1,'J1 au freinage'],[26.0,'J2 au freinage']];
+const cues=[[.23,'Démarrage'],[1.4,'Coup de gaz'],[3.18,'Montée en régime'],[11.54,'Lever de pied'],[15.60,'Freinage'],[29.82,'Duo'],[45.42,'J1 au freinage'],[48.46,'J2 au freinage']];
 for(let [s,title] of cues){let b=document.createElement('button');b.textContent=title;b.onclick=()=>{a.currentTime=s;a.play()};el('marks').appendChild(b)}
 function draw(){
  const t=a.currentTime,row=frames[Math.floor(t*15625/264)]||[],n=row.length==2?which:0;
@@ -60,4 +61,4 @@ function draw(){
 }
 let last=-1;function follow(){const n=Math.floor(a.currentTime*30);if(n!==last){last=n;draw()}if(!a.paused)requestAnimationFrame(follow)}a.onplay=follow;a.onseeked=draw;window.onresize=draw;draw();
 </script></html>"""
-(d/'Ecoute-Lotus.html').write_text(page.replace('FRAMES',json.dumps(data)).replace('CURVE',json.dumps(curve)).replace('AUD',base64.b64encode((d/'Lotus-0.8.13-YM2610.wav').read_bytes()).decode()),encoding='utf8')
+(d/'Ecoute-Lotus.html').write_text(page.replace('FRAMES',json.dumps(data)).replace('CURVE',json.dumps(curve)).replace('AUD',base64.b64encode((d/'Lotus-0.8.14-YM2610.wav').read_bytes()).decode()),encoding='utf8')

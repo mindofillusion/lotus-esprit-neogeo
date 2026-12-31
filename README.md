@@ -1,6 +1,12 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · 0.8.13 en essai local · Rust et IR68**
+**Neo Geo · 0.8.14 en essai local · Rust et IR68**
+
+Les cinq rapports et la courbe de couple de la Turbo SE déterminent désormais l’accélération des vingt voitures. Les vues Capot et Cockpit utilisent en solo la perspective du joueur 1 en duo. Le [module de projection de lumière IR68](neo/ir68/README.md) calcule la forme des faisceaux nocturnes.
+
+| Capot · Circuit 01 | Phares relevés · Circuit 25 | Cockpit · Circuit 25 |
+| --- | --- | --- |
+| ![Capot de jour](docs/neo/bonnet-0814.png) | ![Projection des phares](docs/neo/lamps-0814.png) | ![Combiné et volant](docs/neo/cockpit-0814.png) |
 
 Le moteur des deux pilotes est synthétisé par le YM2610. La modulation du quatre-cylindres, la montée du turbo et le souffle au lever de pied suivent le régime et la charge. Le réglage tient compte de la courbe de couple et des cinq rapports de la Turbo SE. [Fonctionnement et contrôles](neo/README.md)
 

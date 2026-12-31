@@ -32,6 +32,15 @@ done
     host/bank
     python3 -B pack.py "$rust"
 )
+# The pinned copy also supports workshops predating ground_light.
+if cmp -s "$src/ir68/ground_light.rs" "$root/port/ir68_3d/ground_light.rs" &&
+   grep -q '^pub mod ground_light;' "$root/port/ir68_3d/lib.rs"; then
+    args+=(--cfg kit_ground_light)
+    echo 'IR68 ir68_3d::ground_light'
+else
+    cp "$src/ir68/ground_light.rs" "$dst/"
+    echo 'IR68 ground_light (local copy)'
+fi
 for crate in ir68_race ir68_traffic ir68_3d; do
     "$root/sysroot/usr/bin/rustc" "${args[@]}" -Zalways-encode-mir --emit=metadata --crate-name "$crate" "$root/port/$crate/lib.rs" -o "$dst/lib$crate.rmeta"
 done

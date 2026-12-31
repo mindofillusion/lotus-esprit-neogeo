@@ -61,8 +61,9 @@ def left(i,base,pitch):
  assert (tile-base)%pitch==0
  return ((tile-base)//pitch)*16+((-x)&511)
 def planes(i):
- a=left(i,skybase+2*int(pair),7)
- b=left(i+21,skybase+280,2)
+ low=(word(0x8200+i)&63)==5
+ a=left(i,skybase+2*int(low),7)
+ b=left(i+42,skybase+280,2)
  assert 0<=b<960 and abs(a*3-b)<=1,(a,b,i,n)
  return a,b
 def constant(file,key):

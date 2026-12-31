@@ -1,0 +1,4 @@
+297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+target/neo/motor-solo frames 1765 samples 1656746 peak 9006 L-R 0 silence 0 0 0 max km/h 159
+297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+target/neo/motor-duo frames 1765 samples 1656746 peak 6138 L-R 8541 silence 0 0 0 max km/h 165
