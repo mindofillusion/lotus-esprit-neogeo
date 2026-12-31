@@ -86,6 +86,48 @@ static void load(Machine *m, char **args) {
     assert(m->context);
     m68k_get_context(m->context);
 }
+// Optional candidate-only checks after each full M68000 simulation step.
+// Work in physical coordinates. Poses on screen can legitimately occlude.
+static int check_motion;
+static unsigned prev_z[20];
+static int prev_x[20];
+// The race order uses normalized odometers. Check the collision distances
+// with full precision in FLEET, independently of screen scale.
+static unsigned fleet, period;
+static void motion(unsigned state, unsigned tick) {
+    unsigned players=m68k_read_memory_16(state+4);
+    int lap=m68k_read_memory_16(period)*8192;
+    assert(lap>0);
+    for (unsigned i=0;i<20;i++) {
+        unsigned p=state+16+i*16;
+        unsigned z=m68k_read_memory_16(p);
+        int x=(short)m68k_read_memory_16(p+2);
+        if(tick>150){
+            assert(z>=prev_z[i] && z-prev_z[i]<=15);
+            if(i>=players)assert(abs(x-prev_x[i])<=8);
+        }
+        prev_z[i]=z;
+        prev_x[i]=x;
+        if(m68k_read_memory_16(p+14))continue;
+        int raw=m68k_read_memory_32(fleet+14*i);
+        if(i>=players){
+            if(i<19 && !m68k_read_memory_16(p+30))
+                assert((int)m68k_read_memory_32(fleet+14*(i+1))-raw>=16384);
+            continue;
+        }
+        for(unsigned j=players;j<20;j++){
+            if(m68k_read_memory_16(state+30+16*j))continue;
+            int dz=(int)m68k_read_memory_32(fleet+14*j)-raw;
+            dz%=lap;
+            if(dz>lap/2)dz-=lap;
+            if(dz< -lap/2)dz+=lap;
+            if(abs(dz)>=8192)continue;
+            int dx=(short)m68k_read_memory_16(fleet+14*i+12)-
+                   (short)m68k_read_memory_16(fleet+14*j+12);
+            assert(abs(dx)>=64);
+        }
+    }
+}
 static void advance(Machine *m, unsigned keys) {
     bus=m;
     m68k_set_context(m->context);
@@ -94,6 +136,8 @@ static void advance(Machine *m, unsigned keys) {
     m68k_write_memory_16(0x100200,m68k_read_memory_16(0x100200)+1);
     unsigned t=m68k_read_memory_16(m->state+6);
     unsigned elapsed=run(m->frame);
+    if (check_motion && m==&candidate && t>=149 &&
+        m68k_read_memory_16(m->state+6)==t+1) motion(m->state,t+1);
     if (t>=150 && m68k_read_memory_16(m->state+6)!=t) {
         m->cycles+=elapsed;
         ++m->frames;
@@ -139,7 +183,7 @@ static void tick(unsigned keys) {
         for (int i=0;i<338;i++) {
             if (i==25 || (i==41 && m68k_read_memory_16(candidate.state+4)==2)) {
                 assert(reference.mem[reference.state+i]==0);
-                assert(candidate.mem[candidate.state+i]==3);
+                assert(candidate.mem[candidate.state+i]==2);
             } else if (reference.mem[reference.state+i]!=candidate.mem[candidate.state+i]) {
                 fprintf(stderr,"Camera mismatch: frame %d, state byte %d\n",refresh,i);
                 exit(1);
@@ -186,6 +230,11 @@ int main(int argc,char **argv) {
     solo_tachometer=!duo && getenv("LOTUS_COMPARE_0812")!=NULL;
     if (duo) press(32);
     for (int i=0;i<course;i++) press(8);
+    check_motion=getenv("LOTUS_CHECK_MOTION")!=NULL;
+    if(check_motion){
+        fleet=atoi(getenv("LOTUS_FLEET_ADDR"));
+        period=atoi(getenv("LOTUS_PERIOD_ADDR"));
+    }
     game=1;
     press(16);
     assert(m68k_read_memory_16(bus->state)==1);
@@ -194,13 +243,13 @@ int main(int argc,char **argv) {
     cockpit=getenv("LOTUS_COMPARE_COCKPIT")!=NULL;
     if (cockpit) {
         assert(bus==&candidate);
-        m68k_write_memory_16(candidate.state+24,3);
-        if (duo) m68k_write_memory_16(candidate.state+40,3);
+        m68k_write_memory_16(candidate.state+24,2);
+        if (duo) m68k_write_memory_16(candidate.state+40,2);
     } else {
-        for (int i=0;i<4;i++) press(duo?0x4040:64);
+        for (int i=0;i<3;i++) press(duo?0x4040:64);
     }
     for (int i=0;i<150;i++) tick(duo?0x1010:16);
-    for (int k=0;k<4500;k++) {
+    for (int k=0;k<26000;k++) {
         int a=bot(0,duo?-44:-5), b=duo?bot(1,44):0;
         if (!cockpit && k%340==300) a|=64;
         if (!cockpit && duo && k%302==290) b|=64;

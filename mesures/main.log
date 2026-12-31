@@ -1,0 +1,27 @@
+
+running 23 tests
+test art::sprite_grids ... ok
+test body::tests::converging_noses_and_taper ... ok
+test body::tests::verges_match_tyre_contact ... ok
+test ground_light::tests::bounded_atlas ... ok
+test ground_light::tests::displaced_source ... ok
+test motor::tests::bounded_commands_and_upshifts ... ok
+test boost::tests::torque_and_power_peaks_are_distinct ... ok
+test motor::tests::force_and_time ... ok
+test motor::tests::se_gearing ... ok
+test tile_pages::tests::exact_last_column ... ok
+test rear::tests::twenty_liveries_and_braking_lights ... ok
+test tile_pages::tests::reject_invalid_layouts ... ok
+test panel::tests::screen_split ... ok
+test tribute_checks::headlights_follow_steering ... ok
+test tribute_checks::arcade_pose_geometry ... ok
+test body::tests::trapezoid_matches_all_sections ... ok
+test art::forward_sources ... ok
+test rear::tests::native_scale_and_masks ... ok
+test panel::tests::duo_without_wheel ... ok
+test rear::tests::intermediate_frames ... ok
+test panel::tests::rim_follows_steering ... ok
+test tribute_checks::all_mountain_palettes_used ... ok
+test panel::tests::independent_dials ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s

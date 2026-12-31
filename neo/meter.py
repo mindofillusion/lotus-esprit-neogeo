@@ -63,12 +63,13 @@ def left(i,base,pitch):
 def planes(i):
  low=(word(0x8200+i)&63)==5
  a=left(i,skybase+2*int(low),7)
- b=left(i+42,skybase+280,2)
+ b=left(i+42,ridgebase,2)
  assert 0<=b<960 and abs(a*3-b)<=1,(a,b,i,n)
  return a,b
 def constant(file,key):
  return int(Path('target/neo',file).read_text().split('const '+key+':u32=')[1].split(';')[0])
 skybase=constant('tiles.rs','SKIES')-constant('layout.rs','SAVED')
+ridgebase=constant('layout.rs','RIDGES')
 samples_seen=set()
 independent=0
 total=0
@@ -89,7 +90,7 @@ for mode in range(6):
    samples_seen.add(layer)
    if pair:independent+=int(planes(i+94)!=layer)
   counts.append(int(prev!=current));prev=current
- assert me[4]==max(0,mode-1),(state,me)
+ assert me[4]==max(0,mode-1)%3,(state,me)
  samples=[sum(counts[i:i+60]) for i in range(0,300,60)]
  total+=sum(counts)
  print('duo' if pair else 'solo',mode,sum(counts),samples,'steps',state[3]-start,'peak',peak,'fps',round(sum(counts)*hz/300,3),flush=True)

@@ -22,6 +22,9 @@ pub fn course_data(index: u8) -> Course {
     }
 }
 impl Course {
+    pub fn raw_segments(&self) -> &[u8] {
+        self.segments
+    }
     fn segment(&self, z: i32) -> (usize, usize) {
         let t = z.rem_euclid(LAP) as usize * self.count();
         (t / LAP as usize, t % LAP as usize)

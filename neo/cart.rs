@@ -7,7 +7,9 @@ mod body;
 use ir68_3d::ground_light;
 #[cfg(not(kit_ground_light))]
 mod ground_light;
+#[allow(dead_code)]
 mod motor;
+mod pal;
 static COLORS: &[u8; 8192] = include_bytes!("pal.bin");
 static TRACKS: &[u8; 8448] = include_bytes!("track.bin");
 static PROFILE: &[u8; 135168] = include_bytes!("profile.bin");
@@ -15,6 +17,7 @@ include!("layout.rs");
 
 #[repr(align(2))]
 struct Words<const N: usize>([u8; N]);
+static COUNTS: &[u8; 1428] = include_bytes!("counts.bin");
 static COLUMNS: Words<{ ((TREES - CARS) / 21 * 64) as usize }> =
     Words(*include_bytes!("columns.bin"));
 static SKY_IDS: Words<66> = Words(*include_bytes!("sky_ids.bin"));
@@ -108,10 +111,20 @@ unsafe fn present() {
         hide_view(old);
         if LOTUS.players == 2 {
             hide_view(old + 94);
+        } else {
+            addr(0x8200 + old + 94);
+            for _ in 0..12 {
+                put(0);
+            }
         }
         show_view(PAGE, list);
         if LOTUS.players == 2 {
             show_view(PAGE + 94, list.add(94));
+        } else {
+            addr(0x8200 + PAGE + 94);
+            for i in 94..106 {
+                put(*list.add(i));
+            }
         }
     } else {
         addr(0x8200 + old);
@@ -461,10 +474,6 @@ unsafe fn car(i: u16) -> *mut Driver {
 unsafe fn sample(z: u16) -> u16 {
     *TRACKS.get_unchecked(((LOTUS.course << 8) | ((z >> 5) & 255)) as usize) as u16
 }
-#[inline(always)]
-fn curve(v: u16) -> i16 {
-    (v & 7) as i16 - 3
-}
 #[no_mangle]
 pub unsafe extern "C" fn ir68_init() {
     stride(1);
@@ -510,262 +519,346 @@ unsafe fn start() {
     }
     CLOCK = ir68_3d::timeline::Pal::new();
     LOTUS.pause = 0;
-    let mut side = -41i16;
+    PADS = [pal::START; 2];
+    let track = 514 * LOTUS.course as usize;
+    PERIOD = (*SURFACE.get_unchecked(track) as u16) * 8;
+    LAP_RAW = (PERIOD as i32) << 13;
+    let mut offset = 344064i32;
+    GRID_OFFSET = 0;
+    while offset >= PERIOD as i32 {
+        offset -= PERIOD as i32;
+        GRID_OFFSET += 1;
+    }
+    let base = *SURFACE.get_unchecked(track + 1) as u16 * 128 / 3;
     for i in 0..20u16 {
-        let p = &mut *car(i);
-        *p = EMPTY;
-        *core::ptr::addr_of_mut!(SUBSTEP)
-            .cast::<u16>()
-            .add(i as usize) = 0;
-        *core::ptr::addr_of_mut!(ORDER).cast::<u16>().add(i as usize) = 19 - i;
-        p.x = side;
-        side = -side;
-        p.z = (i >> 1) * 62 + (i & 1);
-        (*core::ptr::addr_of_mut!(PATHS)
-            .cast::<ir68_race::Rival>()
-            .add(i as usize))
-        .tag = 0;
+        grid_slot(i, base);
     }
 }
-const LINE: ir68_race::Driver = ir68_race::Driver {
-    notice: 240,
-    commit: 55,
-    clearance: 34,
-    dodge: 46,
-    stride: 2,
-    interval: 1,
-};
-static mut PATHS: [ir68_race::Rival; 20] = [ir68_race::Rival {
-    tag: 0,
-    lane: 0,
-    goal: 0,
-    cooldown: 0,
-}; 20];
-// Separate substeps keep the 16-byte Driver ABI used by IR68 contacts.
-static mut SUBSTEP: [u16; 20] = [0; 20];
-const END: u16 = 16384;
-// Same cruise limits and lane targets for all rivals, evaluated offline.
-static TARGETS: [u8; 160] = {
-    let mut t = [0; 160];
-    let mut i = 0;
-    while i < 160 {
-        t[i] =
-            (156 + (((i >> 3) * 13) & 31) - ((i & 7) as i16 - 3).unsigned_abs() as usize * 4) as u8;
-        i += 1;
-    }
-    t
-};
-static LANES: [i16; 4] = [-55, 0, 55, 55];
-// Same centrifugal term as 0.8.10, tabulated for the 68000.
-static FORCE: [i8; 112] = {
-    let mut t = [0; 112];
-    let mut k = 0;
-    while k < 112 {
-        let v = (k & 15) as i16;
-        t[k] = (((k / 16) as i16 - 3) * v * v * 5 / 1024) as i8;
-        k += 1;
-    }
-    t
-};
 #[inline(never)]
-unsafe extern "C" fn drive<const AI: bool>(i: u16, key: u16, edge: u16) {
+unsafe extern "C" fn grid_slot(i: u16, base: u16) {
+    // One measured starting draw, ordered from the back of the grid.
+    // The automatic entry is repeatable on both Neo Geo controllers.
+    const GRID: [(i16, i16, i16); 19] = [
+        (64, 689, -2),
+        (-128, 19, -2),
+        (0, -769, -2),
+        (128, -459, -2),
+        (0, -403, -1),
+        (-128, 863, -2),
+        (0, -216, 1),
+        (128, -734, -1),
+        (0, 799, -2),
+        (-128, 267, 1),
+        (0, -23, -2),
+        (128, 193, -2),
+        (0, 856, 2),
+        (-128, 325, -1),
+        (0, 546, 2),
+        (128, 817, 2),
+        (0, 935, -2),
+        (-64, -855, -1),
+        (64, 116, -1),
+    ];
+
     let p = &mut *car(i);
-    let ai = AI;
-    if !ai && edge & 64 != 0 {
+    *p = EMPTY;
+    *core::ptr::addr_of_mut!(ORDER).cast::<u16>().add(i as usize) = 19 - i;
+    let s = motion(i);
+    *s = FRESH;
+    if i < LOTUS.players {
+        s.x = if i == 0 { -64 } else { 64 };
+        p.x = transverse(s.x);
+        player(i).x = (s.x as i32) << 16;
+    } else {
+        let prev = motion(i - 1);
+        s.raw = prev.raw;
+        s.carry = prev.carry;
+        p.z = (*car(i - 1)).z;
+        advance(p, s, QUEUE);
+        let (x, delta, dx) = *GRID.get_unchecked((i - 1) as usize);
+        s.x = x;
+        s.direction = dx;
+        s.target = (base as i16 + delta) as u16;
+        p.x = transverse(x);
+    }
+}
+const END: u16 = 16384;
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct Motion {
+    raw: i32,
+    velocity: u16,
+    carry: i16,
+    target: u16,
+    direction: i16,
+    x: i16,
+}
+const FRESH: Motion = Motion {
+    raw: 0,
+    velocity: 0,
+    carry: 0,
+    target: 0,
+    direction: 0,
+    x: 0,
+};
+static mut FLEET: [Motion; 20] = [FRESH; 20];
+static mut PADS: [pal::Player; 2] = [pal::START; 2];
+static mut PERIOD: u16 = 0;
+#[inline(always)]
+unsafe fn motion(i: u16) -> &'static mut Motion {
+    &mut *core::ptr::addr_of_mut!(FLEET)
+        .cast::<Motion>()
+        .add(i as usize)
+}
+#[inline(always)]
+unsafe fn player(i: u16) -> &'static mut pal::Player {
+    &mut *core::ptr::addr_of_mut!(PADS)
+        .cast::<pal::Player>()
+        .add(i as usize)
+}
+// 33 courses, each with a header and 256 pairs of signed bend / gradient values.
+static BOUNDS: &[u8; 16896] = include_bytes!("corridors.bin");
+static SURFACE: &[u8; 16962] = include_bytes!("physics.bin");
+#[inline(always)]
+fn transverse(x: i16) -> i16 {
+    // Match the grass line (208 -> 108). Compress the far verge into
+    // the remaining 22 pixels of the existing road atlas.
+    let m = x.abs();
+    let a = if m <= 208 {
+        (m * 133 + 128) >> 8
+    } else {
+        108 + ((m - 208) >> 3)
+    };
+    if x < 0 {
+        -a
+    } else {
+        a
+    }
+}
+static mut GRID_OFFSET: u16 = 0;
+// Distances in the Amiga benchmark use 65536 steps per course segment.
+// A pair of successive rivals always leaves room for one player.
+const CAR: i32 = 8192;
+const QUEUE: i32 = 2 * CAR;
+static mut LAP_RAW: i32 = 0;
+#[inline(always)]
+unsafe fn relative(a: i32, b: i32) -> i32 {
+    let v = a - b;
+    if v > LAP_RAW / 2 {
+        v - LAP_RAW
+    } else if v < -(LAP_RAW / 2) {
+        v + LAP_RAW
+    } else {
+        v
+    }
+}
+#[inline(always)]
+unsafe fn advance(p: &mut Driver, s: &mut Motion, travel: i32) {
+    s.raw += travel;
+    let mut distance = s.carry + travel as i16;
+    let mut z = p.z;
+    while distance >= PERIOD as i16 {
+        distance -= PERIOD as i16;
+        z += 1;
+    }
+    s.carry = distance;
+    p.z = z;
+    if z >= END && p.place == 0 {
+        LOTUS.rank += 1;
+        p.place = LOTUS.rank;
+    }
+}
+#[inline(never)]
+unsafe extern "C" fn rival(i: u16) {
+    let p = &mut *car(i);
+    if p.place != 0 {
+        return;
+    }
+    let s = motion(i);
+    // The grid starts 5 1/4 segments before the timing line.
+    let mut where_now = s.raw - 344064;
+    if where_now < 0 {
+        where_now += LAP_RAW;
+    }
+    if where_now >= LAP_RAW {
+        where_now -= LAP_RAW;
+    }
+    let at = ((LOTUS.course as usize) << 9) + ((where_now as usize >> 16) << 1);
+    let left = (*BOUNDS.get_unchecked(at) as i8 as i16) * 16;
+    let right = (*BOUNDS.get_unchecked(at + 1) as i8 as i16) * 16;
+    if s.x >= right {
+        s.direction = -s.direction.abs();
+        s.x -= 4;
+    } else if s.x < left {
+        s.direction = s.direction.abs();
+        s.x += 4;
+    } else {
+        s.x += s.direction;
+    }
+    let gap = s.target.saturating_sub(s.velocity);
+    s.velocity = (s.velocity + (gap >> 7) + 1).min(s.target);
+    let mut distance = s.velocity;
+    if i < 19 {
+        let next = motion(i + 1);
+        let room = next.raw - s.raw - QUEUE;
+        if room < (distance as i32) && (*car(i + 1)).place == 0 {
+            distance = room.max(0) as u16;
+            // Keep the car identities and swap the pace, including the
+            // direction of motion. Passing is handled by the player.
+            core::mem::swap(&mut next.velocity, &mut s.velocity);
+            core::mem::swap(&mut next.target, &mut s.target);
+            core::mem::swap(&mut next.direction, &mut s.direction);
+            (*car(i + 1)).speed = pal::kph(next.velocity);
+            (*car(i + 1)).steer = next.direction;
+        }
+    }
+    advance(p, s, distance as i32);
+    p.speed = pal::kph(s.velocity);
+    p.steer = s.direction;
+    let target = transverse(s.x);
+    p.x += (target - p.x).clamp(-8, 8);
+}
+// Use the swept trapezoid at the actual overlap depth. X and Z here
+// are in simulation coordinates, independent of the selected camera.
+#[inline(always)]
+fn width(gap: i32, dx: i16, a: i16, b: i16) -> i16 {
+    let z = (((gap * 3) >> 9) as i16).clamp(1 - body::LENGTH, body::LENGTH - 1);
+    if dx >= 0 {
+        body::clearance(z, a, b, 64)
+    } else {
+        body::clearance(-z, b, a, 64)
+    }
+}
+#[inline(never)]
+unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
+    let p = &mut *car(i);
+    if edge & 64 != 0 {
         p.view += 1;
-        if p.view == 5 {
+        if p.view == 3 {
             p.view = 0;
         }
     }
     if LOTUS.time < 150 || p.place > 0 {
         return;
     }
-    let bend = curve(sample(p.z));
-    let mut turn = 0;
-    let push = if ai {
-        p.speed < *TARGETS.get_unchecked(((i << 3) + (bend + 3) as u16) as usize) as i16
-    } else {
-        key & 16 != 0
-    };
-    let index = p.speed as usize;
-    let braking = !ai && key & 32 != 0;
-    let step = if braking {
-        motor::BRAKE + *motor::COAST.get_unchecked(index)
-    } else if (p.x + body::ON_ROAD) as u16 > (2 * body::ON_ROAD) as u16 && p.speed > 68 {
-        motor::GRASS
-    } else if push {
-        *motor::ACCEL.get_unchecked(index)
-    } else {
-        *motor::COAST.get_unchecked(index)
-    };
-    p.brake = if braking { 20 } else { 0 };
-    // Low byte: fractional km/h. High byte: carry in sixteenths of z.
-    let rem = core::ptr::addr_of_mut!(SUBSTEP)
-        .cast::<u16>()
-        .add(i as usize);
-    let old = *rem;
-    let part = (old & 255) as i16 + step;
-    let speed = p.speed + (part >> 8);
-    // Rivals always accelerate below 69 and coast from at most 187.
-    // Contacts can only reduce speed, so they cannot touch either limit.
-    p.speed = if ai { speed } else { speed.clamp(0, 230) };
-    let distance = (old >> 8) + p.speed as u16;
-    *rem = ((distance & 15) << 8)
-        | if !ai && (speed < 0 || speed >= 230) {
-            0
-        } else {
-            part as u16 & 255
-        };
-    if ai {
-        let driver = &*car(0);
-        let path = *LANES.get_unchecked(((i + (p.z >> 10)) & 3) as usize);
-        let ai_state = &mut *core::ptr::addr_of_mut!(PATHS)
-            .cast::<ir68_race::Rival>()
-            .add(i as usize);
-        let lane = LINE.step(
-            ai_state,
-            i + 1 + ((p.z >> 10) << 5),
-            path,
-            driver.x,
-            (p.z - driver.z) & 8191,
-        );
-        if p.x < lane - 2 {
-            turn = 1;
-        } else if p.x > lane + 2 {
-            turn = -1;
-        }
-    } else {
-        if key & 4 != 0 {
-            turn -= 1;
-        }
-        if key & 8 != 0 {
-            turn += 1;
-        }
-    }
-    if p.steer < turn * 4 {
-        p.steer += 1;
-    } else if p.steer > turn * 4 {
-        p.steer -= 1;
-    }
+    let s = motion(i);
+    let d = player(i);
     if p.flash != 0 {
         p.flash -= 1;
     }
-    if p.speed > 0 {
-        let force = *FORCE.get_unchecked((((bend + 3) << 4) + (p.speed >> 4)) as usize) as i16;
-        p.x = (p.x + turn * 4 - force).clamp(-130, 130);
-        p.z += distance >> 4;
-        if p.z >= END {
-            LOTUS.rank += 1;
-            p.place = LOTUS.rank;
-        }
+    let mut track = s.raw - 344064;
+    if track < 0 {
+        track += LAP_RAW;
     }
-}
-// Precompute every combination of nose angles and longitudinal offsets.
-// The hot path only needs a byte read, including for opposite steering.
-static WIDTHS: [u8; 9 * 9 * 96] = {
-    let mut table = [0u8; 9 * 9 * 96];
-    let mut i = 0;
-    while i < 9 * 9 * 96 {
-        table[i] = body::clearance(
-            (i % 96) as i16 - 48,
-            (i / 864) as i16 - 4,
-            ((i / 96) % 9) as i16 - 4,
-            body::WIDTH,
-        ) as u8;
-        i += 1;
+    if track >= LAP_RAW {
+        track -= LAP_RAW;
     }
-    table
-};
-#[inline(always)]
-unsafe fn space(gap: i16, right: i16, left: i16) -> i16 {
-    let index = 3888 + right * 864 + left * 96 + gap;
-    *WIDTHS.get_unchecked(index as usize) as i16
-}
-// Clamp the following car between its neighbours, in track order.
-// When both sides close, fall back behind the blocking bumper and
-// recheck the new interval. Never turn off contact during hit recovery.
-#[inline(never)]
-unsafe extern "C" fn fit(id: u16, cursor: u16, count: u16) {
-    let order = core::ptr::addr_of!(ORDER).cast::<u16>();
-    let p = &mut *car(id);
-    let x = p.x;
-    let human = id < LOTUS.players;
-    let a = if human { p.steer } else { p.steer / 2 };
-    let mut lo = -130i16;
-    let mut hi = 130i16;
-    let mut j = cursor;
-    let mut left = count;
-    loop {
-        left -= 1;
-        if j == 0 {
-            j = 20;
-        }
+    let at = 514 * LOTUS.course as usize + 2 + ((track as usize >> 16) << 1);
+    let bend = *SURFACE.get_unchecked(at) as i8 as i16;
+    let hill = *SURFACE.get_unchecked(at + 1) as i8 as i16;
+    // The preceding velocity and steering move the car before the new
+    // controls and transmission are sampled.
+    // The reference latches ground contact every other simulation
+    // step, before lateral integration. Each player owns a sample.
+    if LOTUS.time & 1 == 0 {
+        d.ground = s.x;
+    }
+    d.travel(s.velocity, p.brake == 0 && s.direction != 0, bend);
+    s.x = (d.x >> 16) as i16;
+    let mut travel = s.velocity as i32;
+    let mut j = 20;
+    while j > 0 {
         j -= 1;
-        let other = *order.add(j as usize);
-        let q = &*car(other);
-        let gap = ((q.z - p.z + 4096) & 8191) as i16 - 4096;
-        if gap >= body::LENGTH {
-            break;
-        }
-        if q.place != 0 || gap <= -body::LENGTH {
-            if left == 0 {
-                break;
-            }
+        if j == i {
             continue;
         }
-        let dx = x - q.x;
-        if dx.abs() >= 100 {
-            if left == 0 {
-                break;
-            }
+        let q = &mut *car(j);
+        if q.place != 0 {
             continue;
         }
-        let b = if other < LOTUS.players {
-            q.steer
-        } else {
-            q.steer / 2
-        };
-        if dx < 0 {
-            hi = hi.min(q.x - space(-gap, b, a));
-        } else {
-            lo = lo.max(q.x + space(gap, a, b));
+        let other = motion(j);
+        let dz = relative(other.raw, s.raw + travel);
+        if dz < -CAR || dz >= CAR {
+            continue;
         }
-        if lo > hi || lo > x + 14 || hi < x - 14 {
-            let z = p.z.saturating_sub((body::LENGTH - gap) as u16);
-            p.speed = p.speed.min(q.speed);
-            if human && p.flash == 0 {
-                p.flash = 24;
-                p.speed -= p.speed >> 3;
-            }
-            if z == p.z {
-                break;
-            }
-            p.z = z;
-            if left + 1 == count {
-                return;
-            }
-            lo = -130;
-            hi = 130;
-            left = count;
-            j = cursor;
+        let dx = s.x - other.x;
+        if dx.abs() > 96 {
+            continue;
         }
-        if left == 0 {
-            break;
+        let bot = j >= LOTUS.players;
+        let angle = if bot { q.steer / 2 } else { q.steer };
+        // Retain the reference side contact zone even at a tapered tip.
+        let limit = width(dz, dx, p.steer, angle).max(64);
+        if dx.abs() >= limit {
+            continue;
+        }
+        if dz >= 0 && s.velocity > other.velocity {
+            // For a diagonal entry the correction can exceed this
+            // tick's travel. A signed remainder lets the road and lap
+            // counter wait for the axle without scrolling backwards.
+            travel -= CAR - dz;
+            travel = travel.max(-s.raw);
+            if d.kick == 0 {
+                let force = 16 + (s.velocity >> 11) as i16;
+                if dx <= 0 {
+                    d.kick = -force;
+                    d.feedback = 8;
+                } else {
+                    d.kick = force;
+                    d.feedback = -8;
+                }
+                p.flash = force as u16;
+                s.velocity = ((s.velocity as u32 * 5) >> 3) as u16;
+            }
+        } else if bot {
+            // The outside rival is deflected, without braking the player.
+            let clearance = limit;
+            if dx <= 0 {
+                other.x = s.x + clearance;
+                other.direction = other.direction.abs();
+            } else {
+                other.x = s.x - clearance;
+                other.direction = -other.direction.abs();
+            }
+            q.steer = other.direction;
+        } else {
+            s.x = if dx <= 0 {
+                other.x - limit
+            } else {
+                other.x + limit
+            };
+            s.x = s.x.clamp(-384, 384);
+            d.x = (s.x as i32) << 16;
         }
     }
-    p.x = x.max(lo).min(hi);
-    if p.x != x && human && p.flash == 0 {
-        p.flash = 24;
-        p.speed -= p.speed >> 4;
-    }
+    advance(p, s, travel);
+    // Both controls are sampled after the two launch ticks. The
+    // throttle becomes active again one tick after the impulse.
+    let controls = if LOTUS.time <= 151 { 0 } else { key };
+    let power = controls & 48 == 16 && d.kick == 0;
+    s.velocity = d.tick(s.velocity, controls, hill);
+    s.direction = if power { 1 } else { 0 };
+    p.steer = if d.lock < 0 {
+        -((-d.lock + 4) >> 3)
+    } else {
+        (d.lock + 4) >> 3
+    };
+    p.brake = if key & 32 != 0 { 20 } else { 0 };
+    p.speed = pal::kph(s.velocity);
+    p.x = transverse(s.x);
 }
-// Reuse the order of the previous tick. The last car of a lap can be
-// immediately behind the first, so cut the circular list in an empty gap.
+
+#[inline(always)]
+unsafe fn instruments(i: u16) -> u16 {
+    let d = player(i);
+    let rev = ((d.rpm.saturating_sub(1080) as u32 * 598) >> 16).min(54) as u16;
+    ((d.gear + 1) << 12) | (((d.rpm + 350) / 700).min(10) << 8) | rev
+}
+// Sort for drawing only.
 static mut ORDER: [u16; 20] = [0; 20];
 #[inline(never)]
 unsafe extern "C" fn resolve() {
     let order = core::ptr::addr_of_mut!(ORDER).cast::<u16>();
-    let mut first = 0usize;
     let mut i = 1usize;
     while i < 20 {
         let id = *order.add(i);
@@ -782,53 +875,7 @@ unsafe extern "C" fn resolve() {
         *order.add(j) = id;
         i += 1;
     }
-    if ((*car(*order.add(19))).z - (*car(*order)).z) & 8191 < 128 {
-        while first < 19 {
-            let a = (*car(*order.add(first))).z & 8191;
-            let b = (*car(*order.add(first + 1))).z & 8191;
-            first += 1;
-            if a - b >= 128 {
-                break;
-            }
-            if first == 19 {
-                first = 0;
-                break;
-            }
-        }
-    }
-    let mut cursor = first;
-    let mut count = 0usize;
-    while count < 20 {
-        let id = *order.add(cursor);
-        if count > 0 && (*car(id)).place == 0 {
-            let prev = if cursor == 0 { 19 } else { cursor - 1 };
-            let near = (*car(*order.add(prev))).z;
-            if ((near - (*car(id)).z + 4096) & 8191) < 4096 + body::LENGTH as u16 {
-                fit(id, cursor as u16, count as u16);
-                // After a rear contact, a neighbour can pass the slowed
-                // car. Keep resolved entries in depth order for the next one.
-                let z = (*car(id)).z;
-                let mut pos = cursor;
-                while pos != first {
-                    let k = if pos == 0 { 19 } else { pos - 1 };
-                    let q = *order.add(k);
-                    if ((z - (*car(q)).z + 4096) & 8191) <= 4096 {
-                        break;
-                    }
-                    *order.add(pos) = q;
-                    pos = k;
-                }
-                *order.add(pos) = id;
-            }
-        }
-        cursor += 1;
-        if cursor == 20 {
-            cursor = 0;
-        }
-        count += 1;
-    }
 }
-// Match the road atlas, with 16-bit intermediates even in the outer lanes.
 #[inline(always)]
 fn axis(lane: i16, fine: i16, turn: i16, d: i16) -> i16 {
     let s = 128 - d;
@@ -838,9 +885,12 @@ fn axis(lane: i16, fine: i16, turn: i16, d: i16) -> i16 {
 // Use a single signed 16-bit projection for the tyre pose and its lights.
 #[inline(never)]
 extern "C" fn orientation(lane: u16, x: u16, turn: u16, d: u16, steer: u16) -> i16 {
-    let lateral = (lane as i16 * 16 - x as i16) >> 4;
-    let bend = (turn as i16 * (128 - d as i16)) >> 8;
-    lateral + bend + steer as i16 / 4
+    // Secant of the same quadratic that produces the road. Near axle
+    // distance d, far axle approx d - d*d/512. Round only once, symmetrically.
+    let d = d as i16;
+    let bend = turn as i16 * (128 - d + ((d * d) >> 10));
+    let offset = (lane as i16 * 16 - x as i16) * 8 + bend + steer as i16 * 32;
+    (offset + 64) >> 7
 }
 #[inline(never)]
 unsafe extern "C" fn vehicle(x: i16, y: i16, size: u16, angle: u16, paint: u16, limit: u16) {
@@ -896,25 +946,19 @@ unsafe fn vehicle_pose(x: i16, y: i16, frame: u16, paint: u16, limit: u16) {
     }
 }
 const VISIBLE: usize = 10;
-static mut NEAR: [i16; VISIBLE * 2] = [0; VISIBLE * 2];
+static mut NEAR: [i16; VISIBLE * 6] = [0; VISIBLE * 6];
 #[inline(never)]
-unsafe extern "C" fn lamps(steer: u16, view: u16, split: u16, height: u16) {
+unsafe extern "C" fn lamps(steer: u16, split: u16, height: u16) {
     let split = split != 0;
     let horizon = height as i16;
     let steer = steer as i16;
     let pose = (steer + 4) as u16;
-    let mut frame = pose;
-    let center = if view == 4 {
-        frame += 9;
-        static ARCADE_SHIFT: [i16; 9] = [-27, -17, -10, -3, 0, 3, 10, 17, 27];
-        *ARCADE_SHIFT.get_unchecked(pose as usize)
-    } else {
-        static CHASE_SHIFT: [i16; 9] = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
-        *CHASE_SHIFT.get_unchecked(pose as usize)
-    };
+    let frame = pose;
+    static CHASE_SHIFT: [i16; 9] = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
+    let center = *CHASE_SHIFT.get_unchecked(pose as usize);
     let tile = BEAMS - SAVED
         + if split {
-            864 + frame as u32 * 16
+            432 + frame as u32 * 16
         } else {
             frame as u32 * 48
         };
@@ -937,8 +981,12 @@ unsafe extern "C" fn position(id: u16) -> u16 {
     if LOTUS.time < 2 || ((LOTUS.time + id) & 7) == 0 {
         let z = (*car(id)).z;
         let mut rank = 1;
-        for i in 0..20 {
-            rank += (z - (*car(i)).z) >> 15;
+        // Use an explicit count. With a range iterator the 68000 backend
+        // could reuse a carry flag overwritten by the rank accumulator.
+        let mut i = 0u16;
+        while i != 20 {
+            rank += z.wrapping_sub((*car(i)).z) >> 15;
+            i += 1;
         }
         *slot = rank;
     }
@@ -946,7 +994,7 @@ unsafe extern "C" fn position(id: u16) -> u16 {
 }
 // Four sections of five columns by nine tiles, baked with the steering
 // wheel in place. All tiles are in bank 0 before the compressed cars.
-static COCKPIT: Words<{ 9 * 116 * 45 * 2 }> = Words(*include_bytes!("cockpit.bin"));
+static COCKPIT: Words<{ 9 * 133 * 45 * 2 }> = Words(*include_bytes!("cockpit.bin"));
 #[inline(never)]
 unsafe fn cockpit_section(frame: u16, mut at: u16) {
     let mut tile = COCKPIT.0.as_ptr().cast::<u16>().add(frame as usize * 45);
@@ -960,15 +1008,126 @@ unsafe fn cockpit_section(frame: u16, mut at: u16) {
         at += 64;
     }
 }
+// The rear axle can already be behind us while the nose remains in sight.
+// Use full z resolution at the camera. At -44 even the low camera projects
+// the top of a 39-pixel pose below the 112-line viewport.
+static CLOSE: [i16; 108] = {
+    let mut t = [0; 108];
+    let mut i = 0;
+    while i < 108 {
+        t[i] = (9216 / (28 + i)) as i16;
+        i += 1;
+    }
+    t
+};
+// Keep the rank lookup separate. The loop is bounded even during grid setup.
+#[inline(never)]
+unsafe extern "C" fn in_order(id: u16) -> usize {
+    let ids = core::ptr::addr_of!(ORDER).cast::<u16>();
+    let mut at = 0usize;
+    loop {
+        if read(ids.add(at)) == id || at == 19 {
+            return at;
+        }
+        at += 1;
+    }
+}
+#[inline(never)]
+unsafe extern "C" fn queue(id: u16, lane: u16, turn: u16, limit: u16) -> u32 {
+    let p = &*car(id);
+    let camera = ((LOTUS.players - 1) * 3 + p.view) as usize;
+    let capacity = *([8usize, 8, 8, 5, 4, 4]).get_unchecked(camera);
+    let low = camera != 0;
+    let gap = core::ptr::addr_of_mut!(NEAR).cast::<i16>();
+    let order = gap.add(VISIBLE).cast::<u16>();
+    let mut used = 0usize;
+    let angles = gap.add(2 * VISIBLE);
+    let scales = gap.add(3 * VISIBLE).cast::<u16>();
+    let depths = gap.add(4 * VISIBLE);
+    let mut reserved = FIRST;
+    let scale = 39;
+    // ORDER is already sorted by the solver. Walk it from the closest
+    // rear quarter visible in this view towards the horizon.
+    let tail = 15018u16;
+    let sorted = core::ptr::addr_of!(ORDER).cast::<u16>();
+    let mut at = in_order(id);
+    let mut left = 19;
+    while left > 0 {
+        let next = if at == 19 { 0 } else { at + 1 };
+        if relative(motion(id).raw, motion(*sorted.add(next)).raw) as u32 > tail as u32 {
+            break;
+        }
+        at = next;
+        left -= 1;
+    }
+    let mut left = 20;
+    while left > 0 && used < capacity {
+        left -= 1;
+        let j = *sorted.add(at);
+        at = if at == 0 { 19 } else { at - 1 };
+        if j == id {
+            continue;
+        }
+        let q = &*car(j);
+        let raw = relative(motion(j).raw, motion(id).raw);
+        if raw < -15018 {
+            continue;
+        }
+        if raw > 245760 {
+            break;
+        }
+        let dz = ((raw * 3) >> 10) as i16;
+        let delta = q.x - p.x;
+        // A bumper at contact reaches the nose on the high camera.
+        // Leave lateral room for the wide sprites as cars draw level.
+        let extra = ((48 - dz).clamp(0, 32) * delta.clamp(-33, 33)) >> 5;
+        let edge = body::ON_ROAD.max(q.x.abs());
+        let draw_x = (q.x + extra).clamp(-edge, edge);
+        if q.place != 0 {
+            continue;
+        }
+        // Reserve actual widths from nearest to farthest. Drawing then
+        // proceeds in reverse order, without dropping an intermediate car.
+        let d = if dz < 64 {
+            *CLOSE.get_unchecked((dz + 44) as usize)
+        } else {
+            *DIST.get_unchecked((dz >> 2) as usize) as i16
+        };
+        let size = ((d * scale + 64) >> 7).clamp(6, 39) as u16;
+        let yaw = orientation(
+            lane as u16,
+            draw_x as u16,
+            turn as u16,
+            d.min(128) as u16,
+            q.steer as u16,
+        )
+        .clamp(-10, 10);
+        let frame = (if low { 714 } else { 0 }) + (size - 6) * 21 + (yaw + 10) as u16;
+        let count = *COUNTS.get_unchecked(frame as usize) as u16;
+        if reserved + count > limit {
+            break;
+        }
+        reserved += count;
+        *gap.add(used) = dz;
+        *order.add(used) = j;
+        *angles.add(used) = yaw;
+        *scales.add(used) = size;
+        *depths.add(used) = d;
+        *depths.add(VISIBLE + used) = draw_x;
+        used += 1;
+    }
+    ((reserved as u32) << 16) | used as u32
+}
 // Both forward cameras share the first 112 scanlines of player one's
 // projection. Solo uses the remaining lines for the car interior.
+
 #[inline(never)]
 unsafe extern "C" fn panel(id: u16, y: i16) {
     let p = &*car(id);
     let duo = LOTUS.players == 2;
     let top = y + 80;
     let h = if duo { 2 } else { 9 };
-    if p.view == 2 {
+    if p.view == 1 {
         let (tile, palette) = if LOTUS.course == 24 {
             (if duo { OPEN_DUO } else { OPEN }, 7)
         } else {
@@ -981,9 +1140,9 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
     let rev = if LOTUS.time < 150 && gas {
         motor::BLIP as u16
     } else {
-        motor::instrument(p.speed, gas) & 255
+        instruments(id) & 255
     };
-    let speed = (p.speed as u16 + 2) >> 2;
+    let speed = ((p.speed as u16 + 2) >> 2).min(75);
     // Keep the entire chain on the same twenty sprite columns, even on lock.
     let first = FIRST + PAGE - 1;
     let list = core::ptr::addr_of_mut!(YLIST)
@@ -1017,19 +1176,68 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
         let pose = (p.steer + 4) as u16;
         cockpit_section(pose, at);
         cockpit_section(9 + pose * 55 + rev, at + 320);
-        cockpit_section(9 * 56 + pose * 59 + speed, at + 640);
-        cockpit_section(9 * 115 + pose, at + 960);
+        cockpit_section(9 * 56 + pose * 76 + speed, at + 640);
+        cockpit_section(9 * 132 + pose, at + 960);
     }
 }
+
+#[inline(never)]
+unsafe extern "C" fn convoy(
+    used: u16,
+    lane: u16,
+    turn: u16,
+    limit: u16,
+    fine: u16,
+    depth: u16,
+    base: u16,
+    bank: u16,
+) {
+    let order = core::ptr::addr_of!(NEAR).cast::<u16>().add(VISIBLE);
+    let angles = order.add(VISIBLE);
+    let scales = angles.add(VISIBLE);
+    let depths = scales.add(VISIBLE);
+    let mut l = used as usize;
+    while l > 0 {
+        l -= 1;
+        let j = read(order.add(l));
+        let q = &*car(j);
+        let d = read(depths.add(l)) as i16;
+        // Continue along the tangent behind the car, not the next bend.
+        // P2's opaque sky masks the overscan of the upper viewport.
+        let x = if d > 128 {
+            160 - fine as i16 - lane as i16 * d / 8
+                + (((read(depths.add(VISIBLE + l)) as i16) * (d >> 1)) >> 6)
+        } else {
+            axis(lane as i16, fine as i16, turn as i16, d)
+                + (((read(depths.add(VISIBLE + l)) as i16) * d) >> 7)
+        };
+        let foot = base as i16 + ((depth as i16 * d) >> 7);
+        let size = read(scales.add(l)) + bank;
+        vehicle(x, foot, size, read(angles.add(l)), j + q.brake, limit);
+    }
+}
+
 unsafe fn render(id: u16) {
     let pos = position(id);
     let view_start = FIRST;
-    let p = *car(id);
+    let mut p = *car(id);
+    // Display steering that actually displaces the car. A blocked wheel
+    // must not rotate the body or beams into its neighbour.
+    static mut AXLES: [i16; 2] = [0; 2];
+    let prev = core::ptr::addr_of_mut!(AXLES)
+        .cast::<i16>()
+        .add(id as usize);
+    let dx = p.x - *prev;
+    *prev = p.x;
+    if p.view != 2 && ((p.steer > 0 && dx <= 0) || (p.steer < 0 && dx >= 0)) {
+        p.steer = 0;
+    }
     let split = LOTUS.players == 2;
     let y = if id == 0 { 0 } else { 112 };
     let height = if split { 112 } else { 224 };
-    let t = sample(p.z);
-    let at = ((LOTUS.course as usize) << 12) | (((p.z as usize >> 3) & 1023) << 2);
+    let road = p.z.wrapping_sub(GRID_OFFSET);
+    let t = sample(road);
+    let at = ((LOTUS.course as usize) << 12) | (((road as usize >> 3) & 1023) << 2);
     let spec = PROFILE.as_ptr().add(at);
     let aim = *spec as i8 as i16;
     let rise = *spec.add(1) as i8 as i16;
@@ -1037,7 +1245,7 @@ unsafe fn render(id: u16) {
     let clouds = *PARALLAX.0.as_ptr().cast::<u16>().add(heading as usize);
     let plane = SKIES - SAVED + LOTUS.course as u32 * 440;
     let sky = plane + ((clouds >> 4) * 7) as u32;
-    let cockpit = p.view == 2 || p.view == 3;
+    let cockpit = p.view != 0;
     let low = split || cockpit;
     let horizon = if low { 68 + (rise >> 1) } else { 96 + rise };
     let depth = if low { 40 } else { 124 };
@@ -1100,7 +1308,7 @@ unsafe fn render(id: u16) {
                 at,
             );
         } else {
-            lamps(p.steer as u16, p.view, split as u16, (y + horizon) as u16);
+            lamps(p.steer as u16, split as u16, (y + horizon) as u16);
         }
     }
 
@@ -1138,62 +1346,15 @@ unsafe fn render(id: u16) {
         }
     }
     let gap = core::ptr::addr_of_mut!(NEAR).cast::<i16>();
-    let order = gap.add(VISIBLE).cast::<u16>();
-    let mut used = 0usize;
-    let capacity = if split {
-        if cockpit {
-            3
-        } else {
-            5
-        }
-    } else {
-        VISIBLE
-    };
-    // ORDER is already sorted by the solver. Walk it from the closest
-    // rear quarter visible in this view towards the horizon.
-    let sorted = core::ptr::addr_of!(ORDER).cast::<u16>();
-    let mut at = 0usize;
-    while at < 19 && *sorted.add(at) != id {
-        at += 1;
-    }
-    let mut left = 19;
-    while left > 0 {
-        let next = if at == 19 { 0 } else { at + 1 };
-        if (p.z - (*car(*sorted.add(next))).z) & 8191 > 7 {
-            break;
-        }
-        at = next;
-        left -= 1;
-    }
-    let mut left = 20;
-    while left > 0 && used < capacity {
-        left -= 1;
-        let j = *sorted.add(at);
-        at = if at == 0 { 19 } else { at - 1 };
-        if j == id {
-            continue;
-        }
-        let q = &*car(j);
-        let dz = ((q.z - p.z + 7) & 8191) as i16 - 7;
-        if dz > 720 {
-            break;
-        }
-        if q.place != 0 {
-            continue;
-        }
-        write(gap.add(used), dz);
-        write(order.add(used), j);
-        used += 1;
-    }
-    let mut l = used;
-    let limit = view_start + 94
-        - if cockpit {
-            20
-        } else if LOTUS.course == 24 {
-            5
-        } else {
-            7
-        };
+    let angles = gap.add(2 * VISIBLE);
+
+    let depths = gap.add(4 * VISIBLE);
+    let extra = if split { 0 } else { 12 };
+    let limit = view_start + if cockpit { 74 } else { extra + 87 };
+    let packed = queue(id, lane as u16, turn as u16, limit);
+    let mut reserved = (packed >> 16) as u16;
+    let used = (packed & 65535) as usize;
+
     if LOTUS.course == 24 && !cockpit && (!split || used < 5) {
         // Light falls on the ground, behind all cars in the display list.
         let mut lamp = 0usize;
@@ -1202,21 +1363,18 @@ unsafe fn render(id: u16) {
             if dz > 220 {
                 break;
             }
-            let q = &*car(read(order.add(lamp)));
+
             let ahead = *DIST.get_unchecked(((dz + 42) >> 2) as usize) as i16;
-            let d = *DIST.get_unchecked((dz >> 2) as usize) as i16;
-            let yaw = orientation(
-                lane as u16,
-                q.x as u16,
-                turn as u16,
-                d as u16,
-                q.steer as u16,
-            );
-            let x = axis(lane, fine, turn, d) + ((q.x * d) >> 7) + ((yaw.clamp(-10, 10) * d) >> 5);
+            let d = (*depths.add(lamp)).min(128);
+            let yaw = *angles.add(lamp);
+            let x = axis(lane, fine, turn, d)
+                + ((*depths.add(VISIBLE + lamp) * d) >> 7)
+                + ((yaw.clamp(-10, 10) * d) >> 5);
             let step = ((ahead - 16) >> 4).clamp(0, 3) as u16;
             let cols = step + 2;
             let foot = horizon + ((depth * ahead) >> 7);
-            if FIRST + cols + 10 <= limit && x > 0 && x < 320 {
+            if reserved + cols <= limit && x > 0 && x < 320 {
+                reserved += cols;
                 static OFFSET: [u16; 4] = [0, 2, 5, 9];
                 let tile = LIGHTS - SAVED
                     + (if split { 14 } else { 0 })
@@ -1226,63 +1384,19 @@ unsafe fn render(id: u16) {
             lamp += 1;
         }
     }
-    while l > 0 {
-        l -= 1;
-        let dz = read(gap.add(l));
-        if dz > 720 {
-            continue;
-        }
-        let j = read(order.add(l));
-        let q = &*car(j);
-        let d = *DIST.get_unchecked(((dz.max(0) as u16) >> 2) as usize) as i16;
-        let x = axis(lane, fine, turn, d) + ((q.x * d) >> 7);
-        let foot = horizon + ((depth * d) >> 7);
-        let scale = if p.view == 1 { 31 } else { 39 };
-        let size = ((d * scale + 64) >> 7).clamp(6, 39) as u16;
-        // The instantaneous road tangent and the car's axle spacing use
-        // the same sign, independently of position on the screen.
-        let yaw = orientation(
-            lane as u16,
-            q.x as u16,
-            turn as u16,
-            d as u16,
-            q.steer as u16,
-        );
-        if x > -48 && x < 368 {
-            // Reserve the nearest car when a dashboard takes twenty columns.
-            if l == 0
-                || (cockpit && FIRST + 7 + 3 <= limit)
-                || (!cockpit
-                    && (if LOTUS.course == 24 {
-                        l < 2 || FIRST + 14 <= limit
-                    } else {
-                        l < 3 || FIRST + 18 <= limit
-                    }))
-            {
-                // Low traffic follows the 34 high-camera sizes, 21 poses
-                // per size. In duo vehicle() already selects the low bank.
-                let bank_size = if cockpit && !split { size + 34 } else { size };
-                vehicle(x, y + foot, bank_size, yaw as u16, j + q.brake, limit);
-            }
-        }
-    }
+    convoy(
+        used as u16,
+        lane as u16,
+        turn as u16,
+        limit,
+        fine as u16,
+        depth as u16,
+        (y + horizon) as u16,
+        if cockpit && !split { 34 } else { 0 },
+    );
     let floor = y + height - 5;
     match p.view {
-        0 | 1 => vehicle(
-            160,
-            floor,
-            if p.view == 0 { 39 } else { 31 },
-            p.steer as u16,
-            id + p.brake,
-            189,
-        ),
-        4 => vehicle_pose(
-            160,
-            floor,
-            (((if split { ARCADE_DUO } else { ARCADE }) - CARS) / 21) as u16 + (p.steer + 4) as u16,
-            id + p.brake,
-            189,
-        ),
+        0 => vehicle(160, floor, 39, p.steer as u16, id + p.brake, 189),
         _ => panel(id, y),
     }
     let row = id * 14;
@@ -1308,7 +1422,7 @@ unsafe fn render(id: u16) {
         text(16, row + if split { 5 } else { 10 }, 0, b"\0\0\0\0\0");
     }
     if !split {
-        let dial = motor::instrument(p.speed, LOTUS.last & 48 == 16);
+        let dial = instruments(id);
         text(6, 1, 2, &[48 + (dial >> 12) as u8]);
         let bars = if LOTUS.time < 150 && LOTUS.last & 48 == 16 {
             4
@@ -1395,7 +1509,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.16");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.21");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
@@ -1465,15 +1579,17 @@ pub unsafe extern "C" fn ir68_frame() {
             changed = true;
             LOTUS.time = LOTUS.time.saturating_add(1);
             write(core::ptr::addr_of_mut!(LOTUS.moving), 1);
-            drive::<false>(0, keys, button);
+            if LOTUS.time >= 150 {
+                for j in (LOTUS.players..20).rev() {
+                    rival(j);
+                }
+            }
+            drive(0, keys, button);
             if LOTUS.players == 2 {
-                drive::<false>(1, other, button2);
+                drive(1, other, button2);
             }
             button = 0;
             button2 = 0;
-            for j in LOTUS.players..20 {
-                drive::<true>(j, 0, 0);
-            }
             if LOTUS.time >= 150 {
                 resolve();
             }
@@ -1482,14 +1598,14 @@ pub unsafe extern "C" fn ir68_frame() {
         if button & 64 != 0 {
             let c = &mut *car(0);
             c.view += 1;
-            if c.view == 5 {
+            if c.view == 3 {
                 c.view = 0;
             }
         }
         if button2 & 64 != 0 && LOTUS.players == 2 {
             let c = &mut *car(1);
             c.view += 1;
-            if c.view == 5 {
+            if c.view == 3 {
                 c.view = 0;
             }
         }
@@ -1511,7 +1627,7 @@ pub unsafe extern "C" fn ir68_frame() {
         }
     }
     let end = if LOTUS.page == 1 && LOTUS.players == 1 {
-        94
+        106
     } else {
         188
     };
@@ -1528,10 +1644,21 @@ pub unsafe extern "C" fn ir68_frame() {
 // channels. Observe the last completed physics step, including collisions.
 #[inline(never)]
 unsafe extern "C" fn engine(now: u16, keys: u16, other: u16) {
-    let msg = if LOTUS.page != 1 || LOTUS.pause != 0 {
+    // One byte per refresh, also on the starting grid and in pause.
+    let msg = if LOTUS.page != 1 {
         motor::STOP
+    } else if LOTUS.pause != 0 {
+        6 // freeze the score, silence both engines
+    } else if LOTUS.time == 0 {
+        if LOTUS.course == 24 {
+            5
+        } else {
+            4
+        }
     } else {
-        let id = if LOTUS.players == 2 { now & 1 } else { 0 };
+        // Keep the low-bit mask explicit. On this m68k backend a conditional
+        // select could lower to SEQ (0xff), losing the final AND 1.
+        let id = now & LOTUS.players.wrapping_sub(1) & 1;
         let p = &*car(id);
         let key = if id == 0 { keys } else { other };
         let gas = key & 48 == 16;
@@ -1544,7 +1671,7 @@ unsafe extern "C" fn engine(now: u16, keys: u16, other: u16) {
                 motor::IDLE
             }
         } else {
-            let rev = motor::IDLE + motor::instrument(p.speed, gas) as u8;
+            let rev = motor::IDLE + instruments(id) as u8;
             if gas {
                 rev + motor::LOAD
             } else {

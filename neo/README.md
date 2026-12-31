@@ -1,4 +1,27 @@
-# Cartouche Lotus 0.8.16
+# Cartouche Lotus 0.8.21
+
+[Retour au jeu](../README.md) · [Contacts et télémétrie](validation-0821.md) · [Conduite et volant](validation-0820.md)
+
+Pour vérifier la version compilée, lancer depuis la racine du dépôt les commandes suivantes avec IR68_KIT et GEO_CORE configurés. Le test de télémétrie utilise les relevés fournis, sans disquette ni BIOS Amiga.
+
+~~~bash
+bash neo/build.sh
+python3 neo/check_mvs.py
+python3 neo/probe.py
+python3 neo/test.py
+python3 neo/test.py duo
+python3 neo/test.py duo duo-cockpit
+python3 neo/check_music.py
+python3 neo/check_music.py night
+~~~
+
+Les deux projets Tracker68 et les banques compilées sont dans [music](music). La construction standard assemble les banques fournies avec Pasmo. Après modification des projets, [join.py](music/join.py) accepte le dossier de Tracker68 Studio 0.3 pour reconstruire les banques instrumentales.
+
+## Archives techniques
+
+[Conduite, caméras et son en 0.8.19](validation-0819.md) · [Trafic et contacts en 0.8.18](validation-0818.md)
+
+Les sections suivantes décrivent les réglages et résultats de leurs versions respectives.
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
 

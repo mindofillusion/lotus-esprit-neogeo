@@ -11,7 +11,7 @@ pub const EDGE: i16 = 144;
 pub const ON_ROAD: i16 = EDGE - WIDTH / 2;
 #[cfg(not(target_arch = "m68k"))]
 pub fn road_half_width(d: i32) -> i32 {
-    ((d * EDGE as i32 + 64) >> 7).max(6)
+    (d * EDGE as i32 + 64) >> 7
 }
 
 // Lateral displacement of the centre line across dz slices. The fixed
@@ -49,6 +49,8 @@ mod tests {
     use super::*;
     #[test]
     fn verges_match_tyre_contact() {
+        assert_eq!(road_half_width(0),0);
+        assert_eq!(road_half_width(1),1);
         assert_eq!(road_half_width(128), 144);
         for x in [-ON_ROAD, ON_ROAD] {
             assert_eq!(x.abs() + WIDTH / 2, EDGE);

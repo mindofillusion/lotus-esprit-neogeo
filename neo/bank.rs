@@ -1,4 +1,4 @@
-//! Declare the three camera banks using the same IRSP builder as Venturi.
+//! Declare the two vehicle banks using the same IRSP builder as Venturi.
 use ir68_2d::assets::SpriteBank;
 use std::fs;
 include!("tiles.rs");
@@ -25,11 +25,13 @@ fn main() {
     let source = fs::read("c1.bin").unwrap();
     let mut sprites = SpriteBank::new(CARS).unwrap();
     let cars = &source[CARS as usize * 128..TREES as usize * 128];
-    for pose in cars.chunks_exact(21 * 128) {
-        sprites.push(pose, 3, [56, 48], &[0; 21]).unwrap();
+    let anchors = fs::read("anchors.bin").unwrap();
+    assert_eq!(anchors.len(), 1428);
+    for (i, pose) in cars.chunks_exact(21 * 128).enumerate() {
+        let centre = anchors.get(i).copied().unwrap_or(56);
+        sprites.push(pose, 3, [centre as _, 44], &[0; 21]).unwrap();
     }
-    assert_eq!(ARCADE - CARS, 1428 * 21);
-    assert_eq!(ARCADE_DUO - ARCADE, 9 * 21);
-    assert_eq!(sprites.count(), 1428 + 18);
+    assert_eq!(TREES - CARS, 1428 * 21);
+    assert_eq!(sprites.count(), 1428);
     fs::write("cart.sprites", sprites.bytes()).unwrap();
 }

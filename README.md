@@ -1,16 +1,56 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · Rust et IR68**
+**Neo Geo · Rust et IR68 · 0.8.21**
 
-## Version 0.8.16
+[**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-the-tribute.neo) · [Sources et mesures](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-0.8.21-Sources.zip) · [Vidéo comparative](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4) · [Notes de version](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.21)
 
-[**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/Lotus-the-tribute.neo) · [ROM et sources](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/Lotus-the-tribute-0.8.16-NeoGeo.zip) · [Sources seules](https://github.com/mindofillusion/lotus-esprit-neogeo/archive/refs/tags/v0.8.16.zip) · [SHA-256](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.16/SHA256SUMS.txt) · [Guide technique](neo/README.md)
+33 circuits, 20 voitures, deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote choisit indépendamment sa caméra.
 
-33 circuits, 20 voitures et deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote dispose de 320 × 112 pixels et choisit sa caméra avec **C**.
-
-| Écran titre | Circuit 01 en solo | Circuit 25 en duo |
+| Vue arrière | Capot | Cockpit |
 | --- | --- | --- |
-| ![Titre 0.8.16](docs/neo/title-0816.png) | ![Course en solo](docs/neo/race1.png) | ![Cockpits de nuit](docs/neo/night-duo-0816.png) |
+| ![Solo arrière](docs/neo/0821/solo-chase.png) | ![Solo capot](docs/neo/0821/solo-hood.png) | ![Solo cockpit](docs/neo/0821/solo-cockpit.png) |
+| ![Duo arrière](docs/neo/0821/two-chase.png) | ![Duo capot](docs/neo/0821/two-hood.png) | ![Duo cockpit](docs/neo/0821/two-cockpit.png) |
+
+## Collisions en Italie
+
+À 12,52 secondes du départ, la voiture rouge heurte un adversaire et passe de 194 à 121 km/h. Un bref appui à gauche au départ suffit à éviter le choc sur les deux machines. La [vidéo de 47 secondes](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4) montre le départ en temps réel, puis cinq ralentis avec les 19 adversaires actifs.
+
+[![Italie sur Amiga et Neo Geo, chocs et évitement](docs/neo/0821/italie.png)](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4)
+
+Les contacts dépendent de la position des voitures sur la piste, indépendamment de la taille des sprites. Le portage tient compte de la longueur des voitures, de leur braquage et du côté touché. Les adversaires conservent leur ordre physique lors des changements d’allure.
+
+Sur trois départs de 13,12 s chacun, la distance parcourue, le déport latéral entier et la vitesse interne des vingt voitures concordent avec les relevés Amiga. [Protocole, résultats et limites](neo/validation-0821.md) · [Conduite, adversaires et volant](neo/validation-0820.md)
+
+## Musique et moteurs
+
+**Turbo Injection** accompagne les circuits de jour et **Midnight Express** le circuit de nuit. Les deux projets [Tracker68](neo/music) utilisent le profil instrumental du YM2610. Les jalons permettent de reprendre une phrase ou de bifurquer vers une autre section pendant que les moteurs restent actifs. [Fonctionnement d’Audio68](https://github.com/mindofillusion/ir68/blob/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo/port/audio68/Interactif.md) · [Tests de jour](mesures/day.log) · [Tests de nuit](mesures/night.log)
+
+## Cadence de la 0.8.21
+
+| Essai sous Geolith MVS | Images par seconde en moyenne |
+| --- | ---: |
+| [Solo, circuit 01](mesures/solo-0821.log) | 50,001 |
+| [Duo, circuit 04](mesures/duo-0821.log) | 50,052 |
+| [Deux cockpits, circuit 04](mesures/cockpit-0821.log) | 50,004 |
+
+Les tests sous Musashi couvrent aussi les 33 circuits en solo et en duo pour comparer [les caméras](mesures/cameras-0821.csv) et [les optimisations IR68](mesures/generic-0821.csv).
+
+## Commandes
+
+| Commande | Au menu | En course |
+| --- | --- | --- |
+| Gauche / droite | Choisir le circuit | Braquer |
+| A | Départ | Accélérer |
+| B | Un ou deux joueurs | Freiner |
+| C | Crédits | Changer la vue de son pilote |
+| D | Aide | Pause ou reprise pour le premier joueur |
+
+En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
+
+Les sprites dérivent du modèle [Lotus Esprit Turbo 1983 de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Conversion en pixel art, palettes, ombres et feux](docs/Sketchfab.md).
+
+<details>
+<summary>Comparatifs et mesures des éditions précédentes</summary>
 
 ## Cockpit duo · de la 0.8.14 à la 0.8.16
 
@@ -22,7 +62,7 @@ Sur le circuit 08, l’essai intermédiaire avec le combiné seul figure à gauc
 
 ![Essai sans garnitures et résultat final](docs/neo/duo-comparatif-0816.png)
 
-## Mémoire et cadence
+## Mémoire et cadence · 0.8.16
 
 [IR68](https://github.com/mindofillusion/ir68/blob/70090b8dbbb36fa4b53f53b06189f5cd77dd2313/neogeo/port/ir68_2d/tile_pages.md) partage les tuiles de route, les éclairages embarqués et les ciels. La banque graphique passe de **32 à 16 Mio** avec 11 777 152 octets utilisés. La ROM passe de 35 917 824 à 19 140 608 octets. Le contrôle de capacité MVS est logiciel. La cartouche reste à tester sur matériel réel.
 
@@ -63,7 +103,7 @@ Chaque paire montre le même instant en Poursuite à gauche et en Cockpit à dro
 
 Sous Musashi, les états de course concordent sur 166 752 rafraîchissements, hors sélection de caméra. Sous Geolith, la moyenne des 33 circuits atteint **49,996 images/s en solo** et **49,946 en duo**, avec des baisses ponctuelles. [Conditions de mesure et journaux](neo/README.md)
 
-## Éclairage et moteur
+## Éclairage et moteur · 0.8.14
 
 De nuit, le capot s’assombrit et les phares se relèvent. Les deux faisceaux s’étalent sur la chaussée et suivent le braquage. [Projection dans le jeu](neo/ir68/README.md) · [Module public IR68](https://github.com/mindofillusion/ir68/blob/7ea45fa44e6a3498849db7a33590f82d9e41353f/neogeo/port/ir68_3d/ground_light.md)
 
@@ -86,30 +126,6 @@ Les vingt voitures ont maintenant une empreinte trapézoïdale au sol. La longue
 Deux optimisations du générateur de code IR68 accélèrent les contacts et le dessin des concurrents. Sous Geolith MVS, la moyenne des 33 circuits atteint **49,998 images/s en solo** et **49,999 en duo**. Les 139 226 rafraîchissements comparés à commandes identiques avec la 0.8.11 donnent les mêmes états de course, palettes et données vidéo. Les mesures sur console physique restent à faire.
 
 ![Débit moyen par circuit sous Geolith MVS](docs/neo/debit-0812.svg)
-
-## Commandes
-
-| Commande | Au menu | En course |
-| --- | --- | --- |
-| Gauche / droite | Choisir le circuit | Braquer |
-| A | Départ | Accélérer |
-| B | Un ou deux joueurs | Freiner |
-| C | Crédits | Changer la vue de son pilote |
-| D | Aide | Pause ou reprise pour le premier joueur |
-
-En pause, B ramène au menu. Après l’arrivée, A passe au circuit suivant et B revient au menu. La boîte de vitesses est automatique.
-
-## Voitures et caméras
-
-Les vues Poursuite et Haute de la cartouche utilisent les poses du modèle rendu à 12° en solo et à 3° en duo. Les concurrents emploient la même inclinaison que le pilote de chaque vue. Vingt livrées distinguent les voitures. Les poses tiennent compte de la direction de la voie et du braquage. La force latérale suit désormais le sens des courbes à l’écran. Les vues Capot, Cockpit et Arcade complètent le choix.
-
-| Poursuite | Haute | Capot |
-| --- | --- | --- |
-| ![Poursuite](docs/neo/solo-chase.png) | ![Haute](docs/neo/solo-high.png) | ![Capot](docs/neo/solo-hood.png) |
-| **Cockpit** | **Arcade** | **Nuit** |
-| ![Cockpit](docs/neo/solo-cockpit.png) | ![Arcade](docs/neo/solo-retro.png) | ![Nuit](docs/neo/race25.png) |
-
-Les sprites dérivent du modèle [Lotus Esprit Turbo 1983 de esprit3d.website](https://sketchfab.com/3d-models/lotus-esprit-turbo-1983-886bcf8ce52f46e3b36115e01319ec44), sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Conversion en pixel art, palettes, ombres et feux](docs/Sketchfab.md).
 
 ## Caméra Arcade en duo · 0.8.10
 
@@ -138,6 +154,8 @@ La version 0.8.9 a introduit les **phares directionnels** sur le circuit 25. La 
 | ![Gauche](docs/neo/night-solo-403.png) | ![Centre](docs/neo/night-solo-116.png) | ![Droite](docs/neo/night-solo-384.png) |
 
 La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le jeu conserve les vingt couleurs de carrosserie dans une région graphique de 32 Mio.
+
+</details>
 
 ## Construire la ROM
 

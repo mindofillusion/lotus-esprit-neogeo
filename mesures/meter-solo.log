@@ -1,0 +1,7 @@
+solo 0 253 [50, 51, 51, 51, 50] steps 253 peak 46 fps 49.913
+solo 1 254 [51, 51, 50, 51, 51] steps 254 peak 48 fps 50.11
+solo 2 254 [51, 51, 51, 50, 51] steps 253 peak 72 fps 50.11
+solo 3 254 [51, 50, 51, 51, 51] steps 253 peak 72 fps 50.11
+solo 4 253 [50, 51, 51, 50, 51] steps 254 peak 72 fps 49.913
+solo 5 253 [51, 50, 51, 51, 50] steps 253 peak 72 fps 49.913
+flips 1521 vblanks 1800 fps 50.012 sky/ridge positions 255 different views 0

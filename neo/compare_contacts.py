@@ -47,7 +47,7 @@ fn main(){unsafe{
       drive::<false>(i,k,0);
      }
      for i in n..20 {drive::<true>(i,0,0);}
-     resolve();
+     contacts();
      for i in 0..20 {
       let p=LOTUS.cars[i];
       if p.place>0 {continue;}

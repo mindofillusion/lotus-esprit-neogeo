@@ -16,9 +16,6 @@ from garde68 import check
 # SHA-256 of the generic assembly, including symbol references. Revalidate
 # against the generic build with replay.py before updating any fingerprint.
 EXPECTED = {
-    "resolve": "1bd30b20986ab943017eac0550996298d9fb4df4234dc7ecafd5e39aa10e45b5",
-    "fit": "c014a468c9db8b49fdbceeaf31762c3b6543d16b0f1648087188732dbb05a5bf",
-    "WIDTHS": "7423454e338480f19e882949ed54a95cce45899a2684fc0040af910dfd3d7f4f",
     "vehicle": "f168e103dffea8f780470e7f098cb49d8430a090148985bcb2d244264704c833",
 }
 
@@ -112,7 +109,6 @@ def lower(folder):
         return name[1]
 
     for kernel, key, dependencies in (
-        ("contacts68", "resolve", ("fit", "WIDTHS")),
         ("columns68", "vehicle", ()),
     ):
         source = verified(original, key)

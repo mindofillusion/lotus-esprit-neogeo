@@ -72,6 +72,30 @@ fn rect(v: &Canvas, x: usize, y: usize, w: usize, h: usize) -> Vec<u32> {
         .flat_map(|j| v.pixels[j * 320 + x..j * 320 + x + w].iter().copied())
         .collect()
 }
+// A flattened footprint in the transparent area of the same sprite.
+// Keep tyre contacts at their original coordinates. Ink 1 is the darkest
+// paint in all 40 palettes, including the brake-light variants.
+fn contact_shadow(pixels: &mut [u8], x: i32, width: i32, h: i32) {
+    let cx = x + width / 2;
+    let rx = (width / 2).max(1);
+    let ry = (h / 6).max(1);
+    let cy = 43 + (h / 12).max(1) - ry;
+    for y in cy - ry..=cy + ry {
+        for u in x..x + width {
+            let dx = u - cx;
+            let dy = y - cy;
+            let r = dx * dx * ry * ry + dy * dy * rx * rx;
+            let limit = rx * rx * ry * ry;
+            if r <= limit && (r * 5 <= limit * 4 || (u + y) & 1 == 0) {
+                let ink = &mut pixels[(y * 112 + u) as usize];
+                if *ink == 0 {
+                    *ink = 1;
+                }
+            }
+        }
+    }
+}
+
 pub fn export_neo(out: &std::path::Path) {
     std::fs::create_dir_all(out).unwrap();
     let mut a = Cart {
@@ -118,7 +142,7 @@ pub fn export_neo(out: &std::path::Path) {
             let last = if duo { 1 } else { 9 };
             for pose in 0..last {
                 for step in 0..count {
-                    let frame = panel::cockpit(duo, (step * 4).min(232), step.min(54), pose - 4);
+                    let frame = panel::cockpit(duo, (step * 4).min(300), step.min(54), pose - 4);
                     let pixels: Vec<_> = frame
                         .chunks_exact(320)
                         .flat_map(|row| row[x..x + width].iter().copied())
@@ -146,10 +170,10 @@ pub fn export_neo(out: &std::path::Path) {
         }
         strip("LEFT_TRIM", margin, side - margin, 1);
         strip("TACH", side, w, 55);
-        strip("SPEEDO", 160, w, 59);
+        strip("SPEEDO", 160, w, 76);
         strip("RIGHT_TRIM", 160 + w, side - margin, 1);
         if !duo {
-            assert_eq!(mapping.len(), 9 * 116 * 45 * 2);
+            assert_eq!(mapping.len(), 9 * 133 * 45 * 2);
             std::fs::write(out.join("cockpit.bin"), mapping).unwrap();
         }
     }
@@ -157,6 +181,7 @@ pub fn export_neo(out: &std::path::Path) {
         a.palette(j + 8, &rear::palette(j % 20, j >= 20));
     }
     a.mark("CARS");
+    let mut anchors = Vec::new();
 
     for low in [false, true] {
         for h in 6..=39 {
@@ -174,54 +199,29 @@ pub fn export_neo(out: &std::path::Path) {
                 let width = (p.w * h + p.h / 2) / p.h;
                 let mut tile = vec![0u8; 112 * 48];
                 assert!(width <= 112);
-                let x = (112 - width) / 2;
+                // Align the left edge of the opaque bounding box with a strip.
+                // Keep the original sub-tile anchor in the sprite descriptor.
+                let origin = (112 - width) / 2;
+                let x = origin & !15;
+                anchors.push((56 - (origin - x)) as u8);
 
                 for i in 0..width {
-                    let mut low = 0;
                     for j in 0..h {
                         let c = p.pixels[(((2 * i + 1) * p.w) / (2 * width)
                             + ((2 * j + 1) * p.h) / (2 * h) * p.w)
                             as usize];
                         if c != 0 {
-                            tile[((47 - h + j) * 112 + x + i) as usize] = c;
-                            low = j;
-                        }
-                    }
-                    if low > h / 2 {
-                        for d in 1..=1 + h / 16 {
-                            let y = (47 - h + low + d).min(47);
-                            tile[(y * 112 + x + i) as usize] = 1;
+                            tile[((43 - h + j) * 112 + x + i) as usize] = c;
                         }
                     }
                 }
+                contact_shadow(&mut tile, x, width, h);
                 a.tiles(112, 48, &tile);
             }
         }
     }
 
-    // Separate Arcade banks share their ground anchor: 9 degrees in solo,
-    // 3 degrees alongside the low-angle traffic in split screen.
-    // The last tyre row is immediately above the anchor. For odd widths
-    // centre the middle pixel on x=0, just like the original projection.
-    a.mark("ARCADE");
-    for split in [false, true] {
-        if split {
-            a.mark("ARCADE_DUO");
-        }
-        for pose in 0..9 {
-            let p = rear::Pose::arcade(pose, split);
-            let width = p.w as usize;
-            let height = p.h as usize;
-            assert_eq!(width, [72, 70, 67, 67, 64, 67, 67, 70, 72][pose]);
-            assert_eq!(height, 39);
-            let mut tile = [0u8; 112 * 48];
-            for (y, row) in p.pixels.chunks_exact(width).enumerate() {
-                let at = (48 - height + y) * 112 + 56 - width / 2;
-                tile[at..at + width].copy_from_slice(row);
-            }
-            a.tiles(112, 48, &tile);
-        }
-    }
+    std::fs::write(out.join("anchors.bin"), anchors).unwrap();
     a.mark("TREES");
     for (kind, (theme, seed)) in [(1, 1), (0, 1), (2, 1), (4, 1)].into_iter().enumerate() {
         let mut p = vec![0, 0x1c2010];
@@ -235,9 +235,26 @@ pub fn export_neo(out: &std::path::Path) {
     }
     let mut tracks = Vec::new();
     let mut profiles = Vec::new();
+    let mut physics = Vec::new();
     a.mark("SKIES");
     for course in 0..33 {
         let data = course_data(course);
+        // Pace ratings from the race setup. The special event has no
+        // regular traffic rating. Reuse the opening event for free play.
+        let pace = [
+            90u8, 100, 110, 110, 115, 105, 100, 95, 105, 100, 105, 110, 85, 115, 125, 105, 120,
+            100, 105, 110, 115, 85, 115, 110, 125, 115, 135, 100, 100, 95, 115, 130, 90,
+        ];
+        let segments = data.raw_segments();
+        assert!((1..=255).contains(&(segments.len() / 2)));
+        physics.extend([(segments.len() / 2) as u8, pace[course as usize]]);
+        let mut grade = 0i16;
+        for pair in segments.chunks_exact(2) {
+            physics.extend([pair[0], (-grade) as u8]);
+            grade += pair[1] as i8 as i16;
+        }
+        physics.resize((course as usize + 1) * 514, 0);
+
         let theme = data.theme;
         let scene = art::Landscape::new(theme, course);
         let mountains = ridges::Ridge::get(course, theme);
@@ -359,15 +376,16 @@ pub fn export_neo(out: &std::path::Path) {
                         for (x, pixel) in row.iter_mut().enumerate() {
                             let x = x as i32;
                             let offset = (x - cx).abs();
-                            let grit = (x * 29 ^ y * 17 ^ z * 13) & 127;
+
                             *pixel = if offset >= half {
-                                if d > 24 && grit < 3 {
-                                    12
-                                } else if dark {
+                                if dark {
                                     1
                                 } else {
                                     5
                                 }
+                            } else if half < 5 {
+                                // Sub-pixel kerbs and paint merge into the tarmac.
+                                3
                             } else if offset >= half - edge {
                                 if dark {
                                     2
@@ -376,7 +394,7 @@ pub fn export_neo(out: &std::path::Path) {
                                 }
                             } else if offset >= half - edge - paint {
                                 9
-                            } else if (offset - half / 3).abs() < paint {
+                            } else if half >= 9 && (offset - half / 3).abs() < paint {
                                 if d < 21 {
                                     10
                                 } else if z & 63 < 8 {
@@ -386,8 +404,6 @@ pub fn export_neo(out: &std::path::Path) {
                                 } else {
                                     14
                                 }
-                            } else if d > 50 && grit == 0 {
-                                11
                             } else if dark {
                                 3
                             } else {
@@ -414,7 +430,8 @@ pub fn export_neo(out: &std::path::Path) {
         let width = 128;
         for split in [false, true] {
             let h = if split { 32 } else { 96 };
-            for classic in [false, true] {
+            {
+                let classic = false;
                 for steering in -4..=4 {
                     let mut beam = vec![0u8; width * h];
                     for y in 0..h {
@@ -512,6 +529,7 @@ pub fn export_neo(out: &std::path::Path) {
     println!("C-ROM before packing {} bytes", a.c.len());
     std::fs::write(out.join("c1.bin"), a.c).unwrap();
     std::fs::write(out.join("pal.bin"), a.pal).unwrap();
+    std::fs::write(out.join("physics.bin"), physics).unwrap();
     std::fs::write(out.join("track.bin"), tracks).unwrap();
     std::fs::write(out.join("profile.bin"), profiles).unwrap();
     let mut f = std::fs::File::create(out.join("tiles.rs")).unwrap();

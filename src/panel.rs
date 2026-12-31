@@ -294,66 +294,86 @@ impl Art {
     }
 
     fn spokes(&mut self) {
+        // Local coordinates on the wheel face. The two shoulders widen again
+        // where the leather wraps into the rim. Keep the horn pad separate.
         let cx = 158;
-        // The horizontal arms dip slightly under the padded centre.
-        for j in 0..18 {
-            for i in -90i32..=90 {
-                let y = 84 + j - (i.abs() - 51).max(0) / 4;
-                self.dot(
-                    cx + i,
-                    y,
-                    match j {
-                        0 => 6,
-                        1..=4 => 4,
-                        5..=13 => 3,
-                        14 => 4,
-                        _ => 1,
-                    },
-                );
-            }
-        }
-        self.bar(cx - 12, 118, 25, 75, 1);
-        self.bar(cx - 10, 118, 21, 75, 4);
-        self.bar(cx - 9, 118, 2, 75, 5);
-        for j in 0..56 {
-            let w: i32 = if j < 21 {
-                51
-            } else {
-                11 + (55 - j) * (55 - j) / 30
-            };
-            for i in -w..=w {
-                let y = 73 + j + i * i / 440;
-                let c = if i.abs() == w {
-                    1
-                } else if i.abs() == w - 1 {
-                    3
-                } else {
-                    match j {
-                        0 => 7,
-                        1..=3 => 5,
-                        4..=22 => 4,
-                        23..=52 => 3,
-                        53 => 4,
-                        _ => 1,
-                    }
+        for i in -90i32..=90 {
+            let x = i.abs();
+            let root = (x - 68).max(0);
+            let flare = root * root / 16;
+            let top = 83 + (x - 54).max(0) / 5 - flare;
+            let bottom = 106 - (x - 54).max(0) / 5 + flare;
+            for y in top..=bottom {
+                let edge = (y - top).min(bottom - y);
+                let ink = match edge {
+                    0 => 1,
+                    1 if y < 94 => 5,
+                    2..=3 if y < 94 && x > 59 => 4,
+                    1..=4 if y > 94 => 2,
+                    _ if x > 77 => 2,
+                    _ => 3,
                 };
-                self.dot(cx + i, y, c);
+                self.dot(cx + i, y, ink);
             }
         }
-        for (r, c) in [(13, 1), (12, 6), (11, 1), (10, 12)] {
-            self.disc(cx, 94, r, c)
+        // Stem and the two fillets at six o'clock.
+        for y in 120..=180 {
+            let f = (y - 151).max(0);
+            let radius: i32 = 11 + f * f / 22;
+            for i in -radius..=radius {
+                let ink = match radius - i.abs() {
+                    0 => 1,
+                    1 if i < 0 => 5,
+                    2..=3 if i < 0 => 4,
+                    1..=3 => 2,
+                    _ => 3,
+                };
+                self.dot(cx + i, y, ink);
+            }
         }
-        for j in 0..14 {
-            let w = if j < 9 {
+        // A continuous curve from the lower end of each side seam down
+        // to the narrow neck. The outer edge of the pad leans inwards.
+        for i in -55i32..=55 {
+            let x = i.abs();
+            let top = 70 + (x * x + 136) / 272 + (x - 52).max(0);
+            let bottom = if x <= 10 {
+                132
+            } else if x <= 51 {
+                let dx = 52 - x;
+                105 + (dx * dx * 26 + 882) / 1764
+            } else {
+                105 - (x - 51) * 6
+            };
+            for y in top..=bottom {
+                let seam = 55 - x - (y - 80).max(0) / 6;
+                let ink = match (seam, y - top, bottom - y) {
+                    (..=0, _, _) | (_, _, 0..=1) | (_, 0, _) => 1,
+                    (1, _, _) if i < 0 => 4,
+                    (1..=2, _, _) => 2,
+                    (_, 1, _) if i < 30 => 7,
+                    (_, 1..=2, _) => 5,
+                    (_, 3, _) => 4,
+                    (_, _, 2..=3) => 2,
+                    _ if y < 80 - i / 6 => 4,
+                    _ if y > 106 - i / 4 => 2,
+                    _ => 3,
+                };
+                self.dot(cx + i, y, ink);
+            }
+        }
+        for (r, c) in [(12, 1), (11, 5), (10, 8), (9, 12)] {
+            self.disc(cx, 94, r, c);
+        }
+        for j in 0..12 {
+            let w = if j < 8 {
                 j + 1
             } else {
-                10 - (j - 9) * (j - 9) / 3
+                8 - (j - 8) * (j - 8) / 2
             };
-            self.bar(cx - w, 86 + j, 2 * w + 1, 1, 15);
+            self.bar(cx - w, 87 + j, 2 * w + 1, 1, 15);
         }
-        self.line(cx - 3, 92, cx, 88, 11);
-        self.line(cx, 88, cx + 3, 92, 11);
-        self.bar(cx - 2, 91, 5, 1, 11);
+        self.line(cx - 2, 92, cx, 89, 11);
+        self.line(cx, 89, cx + 2, 92, 11);
         self.label(cx, 94, "LOTUS", 11);
     }
     // Sample all three spokes, the pad and the badge around the same pivot.

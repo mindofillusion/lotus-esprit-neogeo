@@ -1,0 +1,3 @@
+pad=  0  657 samples x 20 cars x (z,x,v) OK  impacts [52, 243, 626]
+pad=-16  657 samples x 20 cars x (z,x,v) OK  impacts [52, 243]
+pad= 23  657 samples x 20 cars x (z,x,v) OK  impacts [27, 86, 298]

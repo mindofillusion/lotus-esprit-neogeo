@@ -40,6 +40,11 @@ def main():
         env['LOTUS_COMPARE_COCKPIT']='1'
     if args.compare_0812:
         env['LOTUS_COMPARE_0812'] = '1'
+    if env.get("LOTUS_CHECK_MOTION"):
+        debug=(args.candidate/"target/neo/debug").read_text().splitlines()
+        for key in ("FLEET","PERIOD"):
+            offset=next(int(r.split()[1]) for r in debug if key in r)
+            env["LOTUS_"+key+"_ADDR"]=str(0x100000+offset)
     base = inputs(args.reference)
     new = inputs(args.candidate)
     for artifact in ('pal.bin', 'video.bin', 'columns.bin', 'track.bin','profile.bin','sky.bin'):

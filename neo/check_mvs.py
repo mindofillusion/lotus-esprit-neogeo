@@ -35,9 +35,10 @@ def verify(directory):
         data = (directory / (file + ".bin")).read_bytes()
         require(0 < len(data) <= len(bank) and data.ljust(len(bank), b"\0") == bank, label)
         print(f"{label} bytes {len(data)} / {len(bank)}  free {len(bank)-len(data)}")
-    require(any(s) and not any(v), "Unexpected FIX or sample data")
+    bank=(directory/"music.v1").read_bytes()
+    require(any(s) and any(bank) and bank.ljust(MIB,b"\0")==v, "FIX or sample data mismatch")
     require(len(m.rstrip(b"\0")) <= 0x8000, "Driver exceeds fixed Z80 region")
-    print("S1 131072 bytes, V1 1048576 bytes (zero), V2 absent")
+    print(f"S1 131072 bytes, V1 {len(bank)} / {MIB}, free {MIB-len(bank)}, V2 absent")
     # Each tile row in the .neo stream uses planes 0,2,1,3. Split each pair
     # into planes 0,1 and 2,3. This is a layout check, not a burner profile.
     rebuilt = bytearray()

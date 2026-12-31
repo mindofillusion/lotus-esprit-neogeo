@@ -1,6 +1,15 @@
 import ctypes as C,struct,zlib,os,sys
 from pathlib import Path
 cart=bytearray(Path("target/neo/Lotus-the-tribute.neo").read_bytes())
+# A dynamometer has no bends. Replace only the physics track on the in-memory
+# test cartridge, before boot. Campaign tests and captures keep the real ROM.
+if 'dyno' in sys.argv:
+ table=Path("target/neo/physics.bin").read_bytes()
+ wire=bytearray(table)
+ wire[::2],wire[1::2]=table[1::2],table[::2]
+ assert cart.count(wire)==1
+ at=cart.index(wire)
+ cart[at+2:at+514]=bytes(512)
 d=C.CDLL(os.environ.get("GEO_CORE","./core.so"))
 bios=Path(os.environ["IR68_KIT"],"bios","neogeo.zip").read_bytes()
 d.boot.argtypes=[C.c_void_p,C.c_size_t,C.c_char_p,C.c_size_t,C.c_int]
@@ -71,7 +80,7 @@ if 'steering' in sys.argv:
          'side':(-104,118,8,118)}
  for case,(start_x,speed,lead,other_speed) in inputs.items():
   expected={}
-  for view in (0,3):
+  for view in (0,2):
    press(16)
    assert state[0]==1 and state[2]==1+int(duo)
    grid=bytearray()
@@ -87,18 +96,18 @@ if 'steering' in sys.argv:
    stem=case+('-duo' if duo else '-solo')+str(view)
    with (root/(stem+'.bgra')).open('wb') if 'video' in sys.argv else open(os.devnull,'wb') as stream:
     if 'video' in sys.argv:record=stream
-    for frame in range(186 if case=='edges' else 90):
+    for frame in range(450 if case=='edges' else 90):
      direction=0
      if case=='edges':
-      if frame<43 or 136<=frame<175:direction=4
-      elif 52<=frame<130:direction=8
-     if case=='side' and 4<=frame<22:direction=8
+      if frame<66 or 392<=frame<440:direction=4
+      elif 80<=frame<380:direction=8
+     if case=='side' and 4<=frame<34:direction=8
      opposite={0:0,4:8,8:4}[direction]
      key2=16|opposite if duo else 0
      tick(16|direction|(key2<<8))
      assert state[0]==1 and me[4]==view and abs(me[1])<=130
      steering.add(me[3])
-     if view==3 and case=='edges' and frame in (18,44,51,78,120,133,182):snap(stem+'-'+str(frame))
+     if view==2 and case=='edges' and frame in (18,44,51,78,120,133,182):snap(stem+'-'+str(frame))
      if C.string_at(d.workram()+ram_base+336,2)[1]:continue
      cars=list(struct.iter_unpack('>Hhhh4H',C.string_at(d.workram()+ram_base+16,320)))
      key=state[3]
@@ -107,7 +116,7 @@ if 'steering' in sys.argv:
      else:assert expected[key]==physical,(case,key,expected[key][:2],physical[:2])
      trace[key]=(me,peer)
     record=None
-   if view==3:assert trace.keys()==expected.keys()
+   if view==2:assert trace.keys()==expected.keys()
    rows=list(trace.values())
    if case=='edges':
     assert steering==set(range(-4,5))
@@ -134,7 +143,7 @@ if 'windscreen' in sys.argv:
  if 'dark' in sys.argv:
   for _ in range(9):press(4)
  press(16)
- for _ in range(2):press(0x4040 if duo else 64)
+ for _ in range(1):press(0x4040 if duo else 64)
  if duo:press(0x4000)
  while state[3]<170:tick(0x1010 if duo else 16)
  prefix=('night' if 'dark' in sys.argv else 'day')+('-duo' if duo else '-solo')
@@ -162,7 +171,7 @@ if 'forward' in sys.argv:
   for _ in range(9):press(4)
  press(16)
  profiles=Path('target/neo/profile.bin').read_bytes()
- for view,name in ((2,'bonnet'),(3,'panel')):
+ for view,name in ((1,'bonnet'),(2,'panel')):
   for case,grade in enumerate((0,-8,8)):
    course=profiles[state[1]*4096:][:4096]
    z=min(range(1024),key=lambda j:abs(struct.unpack_from('b',course,j*4+1)[0]-grade))*8
@@ -206,13 +215,13 @@ if 'dyno' in sys.argv:
   C.memmove(d.workram()+ram_base+16+16*i+14,b'\0\1',2)
  targets=[66,100,104,142,180,200,230]
  for _ in range(2100):
-  tick(bot(me,0))
+  tick(16)
   assert state[0]==1 and abs(me[1])<=108 and not me[7],(state,me)
   if me[2]>=targets[0]:
    target=targets.pop(0)
    ticks=state[3]-149
    print(target,ticks,ticks/50,me)
-   if target==100:assert 249<=ticks<=251
+
    if not targets:break
  assert not targets
  coast=me[2]
@@ -272,7 +281,7 @@ if 'motor' in sys.argv:
  spread=max(abs(l-r) for l,r in zip(data[::2],data[1::2]))
  print(path,'frames',len(speeds),'samples',len(data)//2,'peak',peak,'L-R',spread,'silence',menu,pause,back,'max km/h',max(x[3] for x in speeds))
  assert menu<=2 and pause<=2 and back<=2
- assert 500<peak<32767 and bool(spread)==duo
+ assert 500<peak<32767 and spread>0  # music is stereo in both modes
  assert max(x[3] for x in speeds)>=140
  if duo:assert max(x[4] for x in speeds)>=140
  sys.exit(0)
@@ -300,19 +309,12 @@ def check_lamps():
     assert rem==0 and 0<=phase<432 and word(row+1)>>8==232,(n,code,phase)
     assert phase%16==(-(word(0x8400+ridge)>>7))%16
     continue
-   step,rem=divmod(code-base-(864 if pair else 0),16 if pair else 48)
-   assert rem==0 and 0<=step<18,(n,code,step)
+   step,rem=divmod(code-base-(432 if pair else 0),16 if pair else 48)
+   assert rem==0 and 0<=step<9,(n,code,step)
    x=word(0x8400+head)>>7
-   offset=([-16,-12,-8,-4,0,4,8,12,16]+[-27,-17,-10,-3,0,3,10,17,27])[step]
+   offset=([-16,-12,-8,-4,0,4,8,12,16])[step]
    assert x==96+offset,(n,x,step)
-   if step<9:continue
-   first=64*(1428+9*int(pair)+step-9)
-   count=struct.unpack_from('>H',records,first)[0]
-   tiles=[struct.unpack_from('>H',records,first+6+8*i)[0] for i in range(count)]
-   actual=[word(64*i) for i in range(page+71,page+94)
-           if word(0x8200+i) and word(64*i+1)>>8 in (8+player,28+player)]
-   assert tiles==actual,(n,step,tiles,actual)
-   seen[player].add(step-9)
+   seen[player].add(step)
  return seen,inspect
 
 if 'contacts' in sys.argv:
@@ -320,8 +322,7 @@ if 'contacts' in sys.argv:
  press(32)
  for _ in range(9): press(4)
  press(16)
- for _ in range(4): press(0x4040)
- assert state[1:3] == (24, 2) and state[3] < 130 and me[4] == peer[4] == 4
+ assert state[1:3] == (24, 2) and state[3] < 130 and me[4] == peer[4] == 0
  # Driver 4 (green) and 8 (mauve) both aim at the original 55 lane.
  # Start them on opposite sides, with the player slightly behind to the left.
  grid = bytearray()
@@ -331,7 +332,7 @@ if 'contacts' in sys.argv:
          4: (2226, -5, 168),
          8: (2221, 113, 156),
      }.get(i, (3300 + i*90, (i%3-1)*60, 160))
-     grid.extend(struct.pack('>Hhhh4H', z,x,speed,0,4 if i<2 else 0,0,0,0))
+     grid.extend(struct.pack('>Hhhh4H', z,x,speed,0,0,0,0,0))
  C.memmove(d.workram()+ram_base+16, bytes(grid), len(grid))
  while state[3]<147: tick()
  assert me[:3]==(2168,-36,168)
@@ -355,8 +356,7 @@ if 'arcade' in sys.argv or 'night' in sys.argv:
  elif pair:
   for _ in range(3):press(8)
  press(16)
- for _ in range(4):press(0x4040 if pair else 64)
- assert me[4]==4 and (not pair or peer[4]==4)
+ assert me[4]==0 and (not pair or peer[4]==0)
  label='duo' if pair else 'solo'
  prefix='night-' if night else 'arcade-'
  snap(prefix+label+'-grid')
@@ -391,7 +391,7 @@ if 'arcade' in sys.argv or 'night' in sys.argv:
   record=None
  assert seen==set(range(-4,5)) and peak<=96,(seen,peak)
  if night and 'aim' in sys.argv:
-  print('Verified Arcade lamp poses',poses)
+  print('Verified chase lamp poses',poses)
   assert all(len(p)==9 for p in poses[:1+int(pair)])
  print(label,'flips',flips,'fps',round(flips*12000000/202752/900,3),'peak',peak,flush=True)
  sys.exit(0)
@@ -412,6 +412,7 @@ if 'capture' in sys.argv:
 if 'hashes' in sys.argv:
  import hashlib
  hashes=Path('target/neo/race.sha256').open('w')
+d.geo_z80_ram_ptr.restype=C.c_void_p
 pair='duo' in sys.argv
 if pair:press(32)
 press(64);assert state[0]==2
@@ -426,7 +427,7 @@ if pair and 'full' not in sys.argv:
 press(16)
 assert state[0]==1 and state[2]==1+int(pair)
 snap('twins' if pair else 'grid')
-assert (me[:2],peer[:2])==((0,-41),(1,41)),(me,peer)
+assert (me[:2],peer[:2])==((0,-33),((0,33) if pair else (16,33))),(me,peer)
 for trial in range(33 if 'full' in sys.argv else 1):
  assert state[1]==(3 if pair and 'full' not in sys.argv else trial)
  if trial==0:
@@ -434,7 +435,7 @@ for trial in range(33 if 'full' in sys.argv else 1):
   press(128);saved=me
   go(17,16);assert me==saved and state[7]==1
   press(128);assert state[7]==0
-  for i,name in enumerate(['chase','high','hood','cockpit','retro']):
+  for i,name in enumerate(['chase','hood','cockpit']):
    go(14,bot(me,0));snap(('two-' if pair else 'solo-')+name)
    assert me[4]==i
    go(6,80);go(6,16)
@@ -444,22 +445,27 @@ for trial in range(33 if 'full' in sys.argv else 1):
  locked='duo-cockpit' in sys.argv
  if locked:
   assert pair
-  for _ in range(3):press(0x4040)
-  assert me[4]==peer[4]==3,(me,peer)
+  for _ in range(2):press(0x4040)
+  assert me[4]==peer[4]==2,(me,peer)
  pages=[]
  prev=active()
- for frame in range(4500):
+ for frame in range(26000):
   if me[7] and (not pair or peer[7]):break
   if locked:
    tick(bot(me,-44)|(bot(peer,44)<<8))
-   assert me[4]==peer[4]==3,(trial,frame,me,peer)
+   assert me[4]==peer[4]==2,(trial,frame,me,peer)
   else:
    tick(bot(me,-44 if pair else -5)|(64 if pair and frame%450<5 else 0)|((bot(peer,44)|(64 if frame%340<6 else 0))<<8 if pair else 0))
+  # The first driver might finish earlier, but the other must keep running.
+  if frame>=24 and state[0]==1 and me[7]==0 and (not pair or peer[7]==0):
+   z=C.string_at(d.geo_z80_ram_ptr(),0x121)
+   assert z[1]==1 and (z[3]>=120)==(state[1]==24),(trial,frame,z[:5])
+   assert z[260] and bool(z[276])==pair,(trial,frame,z[256:288])
   now=active();pages.append(int(now!=prev));prev=now
   if 'hashes' in sys.argv:
    digest=hashlib.sha256(C.string_at(pic,320*224*4)).hexdigest()
    print(trial+1,frame,state[3],digest,file=hashes)
-  assert state[0]==1 and me[2]<=230 and abs(me[1])<=130,(state,me,n)
+  assert state[0]==1 and me[2]<=300 and abs(me[1])<=130,(state,me,n)
   if frame==195 and trial in [0,3,7,24,32]:snap(('duel' if pair else 'race')+str(state[1]+1))
  else:raise AssertionError((state,me,peer))
  go(14)

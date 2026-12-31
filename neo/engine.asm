@@ -1,13 +1,21 @@
 ; Lotus / IR68. Adapted from audio68's NMI protocol and Venturi's
-; fixed-bank engine driver. No sample commands or ADPCM data.
+; fixed-bank engine driver. Tracker68 music uses a separate RAM page and timer A.
 ; Each engine owns two YM2610 FM channels (algorithms 6 and 4) and one SSG
 ; noise gate. Port 4/5 = P1, 6/7 = P2. Key and SSG always use port 4.
-first   equ 0f800h
-second  equ 0f810h
+first   equ 0f900h
+second  equ 0f910h
 ; Per player: command, rev, throttle, boost, running, key, noise register,
 ; pan, ignition countdown, transient, wobble, previous target, valve decay, previous pedal,
 ; torque trim (TL steps).
-seed    equ 0f820h
+seed    equ 0f920h
+; audio68 workspace F800..F83F. NMI owns the pending byte only.
+include "songs.inc"
+pending equ 0f800h
+playing equ 0f801h
+songid equ 0f802h
+position equ 0f803h
+remain equ 0f804h
+tracks equ 0f807h
 org 0
     di
     jp init
@@ -18,6 +26,10 @@ org 0
     jp z,slot
     cp 3
     jp z,reboot
+    cp 4
+    jr c,ack
+    cp 7
+    jr c,cue
     cp 16
     jr c,ack
     jr z,stop_both
@@ -30,6 +42,8 @@ p2:
     ld (second),a
     jr ack
 stop_both:
+cue:
+    ld (pending),a
     xor a
     ld (first),a
     ld (second),a
@@ -42,6 +56,7 @@ slot:
     di
     ld sp,0ffffh
     call mute
+    call silence_music
     ld hl,0fe18h
     ld (0fff0h),hl
     ld hl,0fff0h
@@ -75,6 +90,7 @@ ym:
 reg:
     bit 0,d
     jp z,ym
+ymb:
 busy:
     in a,(4)
     rlca
@@ -114,6 +130,11 @@ init:
     xor a
     out (0),a
     out (0ch),a
+    ld hl,pending
+    ld (hl),a
+    ld de,pending+1
+    ld bc,63
+    ldir
     ld hl,first
     ld (hl),a
     ld de,first+1
@@ -142,18 +163,39 @@ init:
     call ym
     ld bc,0060eh
     call ym
+    call stop_track
+    ld bc,0013fh
+    call ymb
+    ld bc,0248ch       ; (1024 - 560) * 144 / 8 MHz = 8.352 ms
+    call ym
+    ld bc,02500h
+    call ym
     ld bc,026eeh       ; timer B 8 MHz / (144 * 16 * 18) = 192.90 Hz
     call ym
-    ld bc,0272ah
+    ld bc,0273fh
     call ym
     xor a
     out (8),a
 wait_tick:
     in a,(4)
-    and 2
+    and 3
     jr z,wait_tick
-    ld bc,0272ah
+    push af
+    rlca
+    rlca
+    rlca
+    rlca
+    or 15              ; acknowledge only elapsed timers
+    ld c,a
+    ld b,027h
     call ym
+    pop af
+    bit 0,a
+    push af
+    call nz,music_tick
+    pop af
+    bit 1,a
+    jr z,wait_tick
     ld ix,first
     ld d,0
     call engine
@@ -428,6 +470,7 @@ smooth:
     add a,(ix+14)
     add a,l
     sub e
+    add a,9       ; -6.75 dB on the combustion carriers
     ld c,a
     ld b,045h
     call reg
@@ -442,6 +485,7 @@ smooth:
 level_min:
     ld a,6
 level_ok:
+    add a,9       ; -6.75 dB on the combustion carriers
     ld c,a
     ld b,049h
     call reg
@@ -450,6 +494,7 @@ level_ok:
     add a,17
     add a,(ix+14)
     sub e
+    add a,9       ; -6.75 dB on the combustion carriers
     ld c,a
     ld b,04dh
     call reg
@@ -459,7 +504,8 @@ level_ok:
     ld c,a
     or a
     jr nz,spinning
-    ld a,116
+    ; At rest mute both turbine carriers. TL is only seven bits.
+    ld a,122
     jr whistle
 spinning:
     ld a,c
@@ -471,11 +517,17 @@ spinning:
     jr nc,whistle
     ld a,29
 whistle:
+    add a,5
     ld c,a
     ld b,04ah
     call reg
     ld a,c
     add a,11
+    ; A value of 132 would wrap to TL 4, holding a loud fixed note.
+    cp 128
+    jr c,upper_tone
+    ld a,127
+upper_tone:
     ld c,a
     ld b,04eh
     call reg
@@ -516,6 +568,12 @@ limit_hiss:
     jr c,hiss
     ld c,a
 hiss:
+    ld a,c
+    sub 3          ; preserve relief-valve contour under the music
+    jr nc,hiss_level
+    xor a
+hiss_level:
+    ld c,a
     ld b,(ix+6)
     call ym
     ld a,(ix+4)
@@ -546,3 +604,78 @@ key:
 ; 217 pairs of synthesis parameters, no PCM.
 curve:
     incbin "motor.bin"
+
+
+; Timed commands avoid any YM access in the NMI handler.
+music_tick:
+    ld a,(pending)
+    or a
+    jr z,continue_track
+    ld e,a
+    xor a
+    ld (pending),a
+    ld a,e
+    cp 16
+    jr z,stop_track
+    cp 6
+    jr z,pause_track
+    push af
+    call stop_track
+    pop af
+    cp 5
+    jr nz,start_day
+    ld a,night_entry
+    ld (position),a
+start_day:
+    ld a,1
+    ld (playing),a
+    jp play
+continue_track:
+    ld a,(playing)
+    or a
+    jr z,maybe_resume
+    ; PARK=17. Wait for the second driver if active. Trigger E1 at
+    ; the next compatible marker only after the last driver finishes.
+    ld a,(first)
+    cp 17
+    jp nz,play
+    ld a,(second)
+    cp 18
+    jp nc,play
+    ld a,29
+    call arm_music
+    jp play
+maybe_resume:
+    ld a,(first)
+    or a
+    ret z
+    call unpause_music
+    ret
+pause_track:
+    ld a,(playing)
+    or a
+    ret z
+    ld (music_paused),a
+    xor a
+    ld (playing),a
+    jr silence_music
+stop_track:
+    call reset_music
+    xor a
+    ld (playing),a
+    ld (songid),a
+    ld (position),a
+    ld (remain),a
+    ld (cursor),a
+    ld (cursor+1),a
+silence_music:
+    ld bc,000bfh
+    call ymb
+    ld bc,01001h
+    jp ym
+release_ext:
+    ret
+
+include "instruments-tail.asm"
+defs 01400h-$,0
+incbin "instruments.bin"
