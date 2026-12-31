@@ -1,0 +1,48 @@
+297 title (0, 0, 1, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+321 credits (2, 0, 2, 0, 0, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0) 0
+393 twins (1, 0, 2, 10, 0, 0, 0, 0) (0, -41, 0, 0, 0, 0, 0, 0) 0
+688 two-chase (1, 0, 2, 234, 24, 0, 0, 0) (85, 3, 30, 4, 0, 0, 0, 0) 0
+714 two-high (1, 0, 2, 256, 16, 0, 0, 0) (133, 3, 40, 0, 1, 0, 0, 0) 0
+740 two-hood (1, 0, 2, 278, 16, 0, 0, 0) (195, 3, 49, 0, 2, 0, 0, 0) 0
+766 two-cockpit (1, 0, 2, 300, 16, 0, 0, 0) (269, 3, 59, 0, 3, 0, 0, 0) 0
+792 two-retro (1, 0, 2, 322, 16, 0, 0, 0) (357, 3, 68, 0, 4, 0, 0, 0) 0
+1010 duel1 (1, 0, 2, 506, 16, 16, 0, 0) (1409, -37, 117, 0, 1, 0, 0, 0) 0
+OK 1 2127 place 18 peak 69 flips 1797 fps 50.003 min60 50
+2955 finish2 (1, 0, 2, 2150, 0, 0, 20, 0) (16384, -40, 163, 0, 0, 0, 0, 18) 0
+OK 2 2546 place 19 peak 72 flips 2152 fps 50.026 min60 50
+OK 3 2518 place 14 peak 72 flips 2128 fps 50.019 min60 50
+8279 duel4 (1, 3, 2, 174, 16, 16, 0, 0) (6, -41, 9, 0, 1, 0, 0, 0) 0
+OK 4 2501 place 11 peak 72 flips 2114 fps 50.027 min60 50
+OK 5 2489 place 13 peak 72 flips 2104 fps 50.031 min60 50
+OK 6 2523 place 19 peak 72 flips 2130 fps 49.966 min60 49
+OK 7 2538 place 18 peak 72 flips 2145 fps 50.021 min60 50
+18434 duel8 (1, 7, 2, 174, 16, 16, 0, 0) (6, -41, 9, 0, 1, 0, 0, 0) 0
+OK 8 2550 place 17 peak 72 flips 2154 fps 49.994 min60 50
+OK 9 2494 place 10 peak 72 flips 2108 fps 50.025 min60 50
+OK 10 2543 place 14 peak 72 flips 2149 fps 50.016 min60 50
+OK 11 2517 place 10 peak 72 flips 2127 fps 50.015 min60 50
+OK 12 2532 place 15 peak 72 flips 2140 fps 50.023 min60 50
+OK 13 2507 place 19 peak 72 flips 2119 fps 50.026 min60 50
+OK 14 2500 place 19 peak 72 flips 2108 fps 49.905 min60 47
+OK 15 2506 place 18 peak 72 flips 2117 fps 49.998 min60 49
+OK 16 2511 place 16 peak 72 flips 2122 fps 50.017 min60 50
+OK 17 2519 place 11 peak 72 flips 2127 fps 49.975 min60 48
+OK 18 2524 place 20 peak 72 flips 2133 fps 50.017 min60 50
+OK 19 2536 place 17 peak 72 flips 2143 fps 50.014 min60 50
+OK 20 2551 place 18 peak 72 flips 2156 fps 50.021 min60 50
+OK 21 2517 place 17 peak 72 flips 2124 fps 49.944 min60 48
+OK 22 2583 place 18 peak 72 flips 2183 fps 50.02 min60 50
+OK 23 2503 place 8 peak 72 flips 2115 fps 50.011 min60 50
+OK 24 2523 place 12 peak 72 flips 2132 fps 50.013 min60 50
+61792 duel25 (1, 24, 2, 174, 16, 16, 0, 0) (6, -41, 9, 0, 1, 0, 0, 0) 0
+OK 25 2476 place 17 peak 93 flips 2093 fps 50.03 min60 50
+OK 26 2545 place 13 peak 93 flips 2149 fps 49.976 min60 49
+OK 27 2479 place 19 peak 93 flips 2095 fps 50.018 min60 50
+OK 28 2540 place 17 peak 93 flips 2147 fps 50.028 min60 50
+OK 29 2511 place 13 peak 93 flips 2122 fps 50.017 min60 50
+OK 30 2576 place 18 peak 93 flips 2174 fps 49.949 min60 47
+OK 31 2503 place 15 peak 93 flips 2113 fps 49.964 min60 48
+OK 32 2533 place 15 peak 93 flips 2141 fps 50.026 min60 50
+82163 duel33 (1, 32, 2, 174, 16, 16, 0, 0) (6, -41, 9, 0, 1, 0, 0, 0) 0
+OK 33 2497 place 19 peak 93 flips 2110 fps 50.013 min60 50
+SUCCESS 84490 93

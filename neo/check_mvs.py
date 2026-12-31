@@ -6,7 +6,7 @@ import struct
 import sys
 
 MIB = 1 << 20
-SIZES = (MIB, MIB // 8, MIB // 8, MIB, 0, 32 * MIB)
+SIZES = (MIB, MIB // 8, MIB // 8, MIB, 0, 16 * MIB)
 
 
 def require(condition, label):
@@ -41,7 +41,7 @@ def verify(directory):
     # Each tile row in the .neo stream uses planes 0,2,1,3. Split each pair
     # into planes 0,1 and 2,3. This is a layout check, not a burner profile.
     rebuilt = bytearray()
-    for pair in range(4):
+    for pair in range(len(c)//(8*MIB)):
         block = c[pair * 8*MIB:(pair + 1) * 8*MIB]
         odd, even = block[::2], block[1::2]
         require(len(odd) == len(even) == 4*MIB, "Unexpected C chip size")

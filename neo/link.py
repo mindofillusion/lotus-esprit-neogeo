@@ -23,7 +23,7 @@ p=bytearray(Path('program.bin').read_bytes().ljust(1048576,b'\0'))
 assert len(p)==1048576 and p[4096:4096+len(program)]==program
 p[::2],p[1::2]=p[1::2],p[::2]
 c=Path('video.bin').read_bytes()
-assert len(c)<=33554432
+assert len(c)<=16777216
 s=bytearray(fixed())
 s[60*32:61*32]=s[62*32:63*32]
 for y in range(7):
@@ -39,10 +39,10 @@ for i in range(32,91):
 driver = Path('engine.bin').read_bytes()
 assert 0x66 < len(driver) <= 0x8000
 m = driver.ljust(131072, b'\0')
-parts=[p,s,m,bytes(1048576),b'',c.ljust(33554432,b'\0')]
+parts=[p,s,m,bytes(1048576),b'',c.ljust(16777216,b'\0')]
 header=bytearray(4096)
 struct.pack_into('<4s10I',header,0,b'NEO\1',*map(len,parts),2026,1,0,0x729)
-title=b'LOTUS THE TRIBUTE 0.8.15'
+title=b'LOTUS THE TRIBUTE 0.8.16'
 header[44:44+len(title)]=title
 header[77:81]=b'IR68'
 with open('Lotus-the-tribute.neo','wb') as out:

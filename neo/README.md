@@ -1,6 +1,10 @@
-# Cartouche Lotus 0.8.15
+# Cartouche Lotus 0.8.16
 
 [Retour au jeu](../README.md) · [Mesure du débit vidéo](meter.py) · [Test des courses](test.py)
+
+## Réduction de la banque graphique · 0.8.16
+
+La cartouche utilise deux pages graphiques de 8 Mio. Le [rapport de validation](validation-0816.md) décrit le partage des tuiles, les données de circuit conservées, les transferts 68000, les mesures sous Geolith et le contrôle de l’affichage sous Musashi. Les sections suivantes retracent les versions précédentes.
 
 ## Cockpit duo · 0.8.15
 

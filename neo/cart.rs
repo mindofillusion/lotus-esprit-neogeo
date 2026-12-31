@@ -17,6 +17,10 @@ include!("layout.rs");
 struct Words<const N: usize>([u8; N]);
 static COLUMNS: Words<{ ((TREES - CARS) / 21 * 64) as usize }> =
     Words(*include_bytes!("columns.bin"));
+static SKY_IDS: Words<66> = Words(*include_bytes!("sky_ids.bin"));
+static HIGH_MAP: Words<{ 816 * 189 * 2 }> = Words(*include_bytes!("road_high.bin"));
+static LOW_MAP: Words<{ 816 * 63 * 2 }> = Words(*include_bytes!("road_low.bin"));
+static LIGHT_MAP: Words<{ 432 * 42 * 2 }> = Words(*include_bytes!("road_light.bin"));
 static PARALLAX: Words<1920> = Words(*include_bytes!("sky.bin"));
 const V: *mut u16 = 0x3c0002 as _;
 #[inline(always)]
@@ -182,6 +186,62 @@ unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
         *cell = key;
     }
     let at = first << 6;
+    // The logical roads fit 816 strips of 21 columns in each view.
+    // Cache the logical strip. Resolve its physical page only on a miss.
+    if w == 21 {
+        if h == 9 {
+            mapped::<9>(
+                HIGH_MAP
+                    .0
+                    .as_ptr()
+                    .cast::<u16>()
+                    .add((tile - (ASPHALT - SAVED)) as usize),
+                attribute,
+                at,
+            );
+            return;
+        }
+        if h == 3 {
+            mapped::<3>(
+                LOW_MAP
+                    .0
+                    .as_ptr()
+                    .cast::<u16>()
+                    .add((tile - (SPLIT - SAVED)) as usize),
+                attribute | 16,
+                at,
+            );
+            return;
+        }
+    }
+    let tile = if w == 21 && pal >= 52 && pal < 85 {
+        let n = (pal - 52) as usize;
+        let offset = tile - (SKIES - SAVED) - 440 * n as u32;
+        let ridge = RIDGES + n as u32 * 160;
+        if h == 2 {
+            ridge + offset - 280
+        } else {
+            let start = *SKY_IDS.0.as_ptr().cast::<u16>().add(n) + offset as u16;
+            // At rounded scroll 320 the last, clipped SCB1 column in the
+            // direct layout reached into this course's ridge, not the next sky.
+            if offset >= 140 {
+                let tail = (ridge + offset - 140) as u16;
+                if h == 5 {
+                    upload::<5>(start, attribute, at, 20, 7);
+                    upload::<5>(tail, attribute, at + 1280, 1, 7);
+                } else {
+                    upload::<7>(start, attribute, at, 20, 7);
+                    upload::<7>(tail, attribute, at + 1280, 1, 7);
+                }
+                return;
+            }
+            start as u32
+        }
+    } else if tile >= BEAMS - SAVED && tile < DASH_LIGHTS - SAVED {
+        LAMPS + (tile - (BEAMS - SAVED))
+    } else {
+        tile
+    };
     if tile as u16 > 0xffff - 280 {
         upload_slow(tile, attribute, at, w, h, skip);
         return;
@@ -201,6 +261,34 @@ unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
         10 => upload::<10>(tile as u16, a, at, w, 10),
         9 => upload::<9>(tile as u16, a, at, w, 9),
         _ => upload_slow(tile, attribute, at, w, h, skip),
+    }
+}
+// One SCB1 attribute per strip. The host checks that all indices share a page.
+#[inline(never)]
+unsafe fn mapped<const H: usize>(mut src: *const u16, a: u16, mut at: u16) {
+    let mut left = 21;
+    while left != 0 {
+        addr(at);
+        macro_rules! row {
+            ($i:expr) => {
+                if H > $i {
+                    put(*src.add($i));
+                    put(a);
+                }
+            };
+        }
+        row!(0);
+        row!(1);
+        row!(2);
+        row!(3);
+        row!(4);
+        row!(5);
+        row!(6);
+        row!(7);
+        row!(8);
+        src = src.add(H);
+        at += 64;
+        left -= 1;
     }
 }
 static mut CACHE: [u32; 12] = [0; 12];
@@ -911,20 +999,8 @@ unsafe extern "C" fn panel(id: u16, y: i16) {
     let at = first << 6;
     if duo {
         upload::<2>(LEFT_TRIM_DUO as u16, 0x600, at, 8, 2);
-        upload::<2>(
-            TACH_DUO as u16 + rev * 4,
-            0x600,
-            at + 512,
-            2,
-            2,
-        );
-        upload::<2>(
-            SPEEDO_DUO as u16 + speed * 4,
-            0x600,
-            at + 640,
-            2,
-            2,
-        );
+        upload::<2>(TACH_DUO as u16 + rev * 4, 0x600, at + 512, 2, 2);
+        upload::<2>(SPEEDO_DUO as u16 + speed * 4, 0x600, at + 640, 2, 2);
         upload::<2>(RIGHT_TRIM_DUO as u16, 0x600, at + 768, 8, 2);
     } else {
         let pose = (p.steer + 4) as u16;
@@ -1002,18 +1078,15 @@ unsafe fn render(id: u16) {
             };
             let phase =
                 ground_light::Atlas::<3, 9, 16>::index(slope, (p.steer + 4) as u16, heading & 15);
-            let tile = DASH_LIGHTS - SAVED + (phase * 42) as u32;
             let head = view_start + 41;
             *core::ptr::addr_of_mut!(YLIST)
                 .cast::<u16>()
                 .add(head as usize) += 2;
             let at = ((PAGE + head) << 6) + 4;
-            upload::<2>(
-                tile as u16,
-                0xe800 | (((tile >> 16) as u16) << 4),
+            mapped::<2>(
+                LIGHT_MAP.0.as_ptr().cast::<u16>().add(phase as usize * 42),
+                0xe810,
                 at,
-                21,
-                2,
             );
         } else {
             lamps(p.steer as u16, p.view, split as u16, (y + horizon) as u16);
@@ -1311,7 +1384,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.15");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.16");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {

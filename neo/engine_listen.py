@@ -26,7 +26,7 @@ page="""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewpor
 *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1020px;background:#0a121b;color:#eff4ef;font:16px/1.5 system-ui}h1{font-size:clamp(23px,4vw,36px);margin:7px 0 16px;line-height:1.15}
 small,label{font:600 13px monospace;letter-spacing:1px;color:#90b1c9}audio{width:100%;margin:12px 0}button{background:#1b2b3c;color:#ecf0f3;border:1px solid #49566b;font-size:15px;padding:8px 13px;border-radius:6px;cursor:pointer;margin:4px 5px 4px 0}button:hover,button[aria-pressed=true]{color:#10202a;background:#ffca66}section{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}b{font:600 16px monospace}span{font-size:15px}p{color:#b4cad8;font-size:14px}canvas{width:100%;height:315px;background:#111f2e;border-radius:10px;}#unit{flex:1}
 </style>
-<small>NEO GEO  /  YM2610  /  0.8.15</small>
+<small>NEO GEO  /  YM2610  /  0.8.16</small>
 <h1>Lotus Esprit Turbo SE <span style="color:#ffca66">1990</span></h1>
 <audio id="clip" controls preload="auto" src="data:audio/wav;base64,AUD"></audio>
 <div id="marks"></div>
@@ -61,4 +61,4 @@ function draw(){
 }
 let last=-1;function follow(){const n=Math.floor(a.currentTime*30);if(n!==last){last=n;draw()}if(!a.paused)requestAnimationFrame(follow)}a.onplay=follow;a.onseeked=draw;window.onresize=draw;draw();
 </script></html>"""
-(d/'Ecoute-Lotus.html').write_text(page.replace('FRAMES',json.dumps(data)).replace('CURVE',json.dumps(curve)).replace('AUD',base64.b64encode((d/'Lotus-0.8.15-YM2610.wav').read_bytes()).decode()),encoding='utf8')
+(d/'Ecoute-Lotus.html').write_text(page.replace('FRAMES',json.dumps(data)).replace('CURVE',json.dumps(curve)).replace('AUD',base64.b64encode((d/'Lotus-0.8.16-YM2610.wav').read_bytes()).decode()),encoding='utf8')

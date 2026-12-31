@@ -103,6 +103,31 @@ static void advance(Machine *m, unsigned keys) {
     m68k_get_context(m->context);
 }
 static int game, refresh, solo_tachometer, cockpit;
+// Compare exact bitplanes when tile slots change. Other attributes, including
+// the palette and the flip flags, must still agree. Never mutate the bus.
+static unsigned char *planes[2];
+static size_t sizes[2];
+static unsigned tile_at(const unsigned short *pair) {
+    return pair[0] | ((pair[1]&0xf0u)<<12);
+}
+static int video_diff(void) {
+    unsigned short *a=reference.vram,*b=candidate.vram;
+    if (!planes[0]) return memcmp(a,b,sizeof reference.vram);
+    for (unsigned i=0;i<0x6000;i+=2) {
+        unsigned x=tile_at(a+i)*128, y=tile_at(b+i)*128;
+        if (((a[i+1]^b[i+1]) & 0xff0f) || x+128>sizes[0] || y+128>sizes[1] ||
+            memcmp(planes[0]+x,planes[1]+y,128)) {
+            fprintf(stderr,"SCB1 column %u row %u tile %u/%u attr %04x/%04x\n",
+                    i/64,(i%64)/2,x/128,y/128,a[i+1],b[i+1]);
+            return 1;
+        }
+    }
+    for (unsigned i=0x6000;i<65536;i++) if (a[i]!=b[i]) {
+        fprintf(stderr,"VRAM %04x: %04x/%04x\n",i,a[i],b[i]);
+        return 1;
+    }
+    return 0;
+}
 static void tick(unsigned keys) {
     advance(&reference,keys);
     advance(&candidate,keys);
@@ -131,7 +156,7 @@ static void tick(unsigned keys) {
             reference.vram[cell]=candidate.vram[cell];
         }
     }
-    int video=memcmp(reference.vram,candidate.vram,sizeof reference.vram);
+    int video=video_diff();
     int palette=memcmp(reference.mem+0x400000,candidate.mem+0x400000,8192);
     if (state || video || palette) {
         fprintf(stderr,"Mismatch at %d, state=%d VRAM=%d palette=%d\n",refresh,state,video,palette);
@@ -144,7 +169,17 @@ static int bot(int i,int center) {
     return 16|(x>center+7?4:x<center-7?8:0);
 }
 int main(int argc,char **argv) {
-    assert(argc==15);
+    assert(argc==15 || argc==17);
+    if(argc==17) for(int i=0;i<2;i++) {
+        FILE *f=fopen(argv[15+i],"rb");
+        assert(f);
+        fseek(f,0,SEEK_END);
+        sizes[i]=ftell(f);
+        rewind(f);
+        planes[i]=malloc(sizes[i]);
+        assert(planes[i] && fread(planes[i],1,sizes[i],f)==sizes[i]);
+        fclose(f);
+    }
     load(&reference,argv+1);
     load(&candidate,argv+7);
     int duo=atoi(argv[13]), course=atoi(argv[14]);

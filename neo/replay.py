@@ -30,6 +30,7 @@ def main():
                       help='Compare race state between chase and cockpit views of the same ROM')
     mode.add_argument('--compare-0812', action='store_true',
                         help='Allow changes in the 10 solo RPM cells when testing against 0.8.12')
+    mode.add_argument('--tile-pages',action='store_true',help='Resolve relocated SCB1 tile numbers to their exact bitplanes')
     args = parser.parse_args()
     env = os.environ.copy()
     env.pop('LOTUS_COMPARE_0812', None)
@@ -42,8 +43,11 @@ def main():
     base = inputs(args.reference)
     new = inputs(args.candidate)
     for artifact in ('pal.bin', 'video.bin', 'columns.bin', 'track.bin','profile.bin','sky.bin'):
+        if args.tile_pages and artifact=='video.bin':
+            continue
         a,b = ((root/'target/neo'/artifact).read_bytes() for root in (args.reference,args.candidate))
         assert a == b, artifact
+    planes=[str(root/'target/neo/video.bin') for root in (args.reference,args.candidate)] if args.tile_pages else []
     with tempfile.TemporaryDirectory() as td:
         cpu = Path(os.environ.get('IR68_MUSASHI', kit / 'tmp/core/m68k'))
         exe = Path(td)/'replay'
@@ -51,7 +55,7 @@ def main():
                         cpu/'m68kcpu.c',cpu/'m68kops.c','-lm','-o',exe],check=True)
         def replay(job):
             duo,track = job
-            return subprocess.check_output([exe,*base,*new,str(duo),str(track)],text=True,env=env)
+            return subprocess.check_output([exe,*base,*new,str(duo),str(track),*planes],text=True,env=env)
         print('track,players,refreshes,steps,old_cycles,new_cycles,old_peak,new_peak,old_late,new_late', flush=True)
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             jobs = ((duo,k) for k in range(33) for duo in [0,1])

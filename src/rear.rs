@@ -85,19 +85,6 @@ pub(super) fn palette(driver: usize, braking: bool) -> [u32; 16] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{bank, word};
-    fn long(b: &[u8], p: usize) -> usize {
-        word(b, p) * 65536 + word(b, p + 2)
-    }
-    fn car_image(stage: usize, pose: usize) -> usize {
-        match stage {
-            0 => pose,
-            1..=4 => 9 + (stage - 1) * 5 + [0, 0, 1, 1, 2, 3, 3, 4, 4][pose],
-            5..=8 => 29 + (stage - 5) * 3 + pose / 3,
-            9..=15 => 43 + (stage - 9) * 3 - pose / 3,
-            _ => 62,
-        }
-    }
     #[test]
     fn intermediate_frames() {
         for yaw in -40..=40 {
@@ -111,19 +98,19 @@ mod tests {
     }
     #[test]
     fn native_scale_and_masks() {
-        let cars = bank(110);
+        let sizes: [[i32; 2]; 26] = include!("../data/scale.json");
         for high in [false, true] {
             for stage in 0..STAGES {
-                let base = long(cars, 4 * car_image(stage, 4));
+                let [width, height] = sizes[stage];
                 for angle in (-90..=90).step_by(2) {
                     let f = Pose::new(angle, high, stage);
-                    assert_eq!(f.h, word(cars, base + 2) as i32);
+                    assert_eq!(f.h, height);
                     if angle == 0 {
-                        assert_eq!(f.w, word(cars, base) as i32);
+                        assert_eq!(f.w, width);
                     }
                     if stage == 0 && angle.abs() <= 8 {
-                        let p = long(cars, 4 * ((angle + 8) / 2) as usize);
-                        assert_eq!(f.w, word(cars, p) as i32);
+                        let p = ((angle + 8) / 2) as usize;
+                        assert_eq!(f.w, sizes[17 + p][0]);
                     }
                     assert!(f.pixels.iter().all(|&x| x < 16));
                     assert!(f.pixels.iter().any(|&x| x >= 10));

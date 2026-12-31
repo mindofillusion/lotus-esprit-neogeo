@@ -83,8 +83,8 @@ def main():
         '-vf','scale=1280:896:flags=neighbor,pad=1280:1024:0:0:color=0x0B111A,ass=engine.ass,format=yuv420p',
         '-af','volume=8dB','-ar','48000','-c:a','aac','-b:a','224k',
         '-c:v','libx264','-threads','6','-preset','veryfast','-crf','15','-movflags','+faststart',
-        output/'Lotus-0.8.15-YM2610.mp4',
-        '-map','1:a','-ar','48000','-c:a','pcm_s16le',output/'Lotus-0.8.15-YM2610.wav',
+        output/'Lotus-0.8.16-YM2610.mp4',
+        '-map','1:a','-ar','48000','-c:a','pcm_s16le',output/'Lotus-0.8.16-YM2610.wav',
     ],cwd=folder,check=True)
 
 

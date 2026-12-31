@@ -2,7 +2,15 @@
 use ir68_2d::assets::SpriteBank;
 use std::fs;
 include!("tiles.rs");
+#[cfg(kit_tile_pages)]
+use ir68_2d::assets::tile_pages;
+mod pages;
+#[cfg(not(kit_tile_pages))]
+mod tile_pages;
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("pages") {
+        return pages::build();
+    }
     // Use the portal library offline so the target needs no division.
     let mut offsets = Vec::new();
     for x in 0..960 {

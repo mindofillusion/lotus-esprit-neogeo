@@ -2,7 +2,11 @@
 
 **Neo Geo · Rust et IR68**
 
-[Version locale 0.8.15 · Cockpit duo et mesures sur 33 circuits](neo/validation-0815.md)
+## Version locale 0.8.16
+
+IR68 partage les tuiles de route, les éclairages embarqués et les ciels. La banque C occupe 11,23 Mio utiles sur 16 Mio. En émulation, les moyennes sur les 33 circuits atteignent 49,996 images/s en solo et 50,005 en duo avec changements de caméra.
+
+[Mesures, contrôle du rendu et guide de reproduction](neo/validation-0816.md) · [Cockpit duo de la 0.8.15](neo/validation-0815.md)
 
 ## Version publique 0.8.14
 

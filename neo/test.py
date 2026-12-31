@@ -409,6 +409,9 @@ if 'capture' in sys.argv:
  with open('target/neo/demo.bgra','ab') as record:
   for t in range(950):tick(bot(me,-45)|((bot(peer,44)|(64 if 615<=t<620 else 0))<<8))
  sys.exit(0)
+if 'hashes' in sys.argv:
+ import hashlib
+ hashes=Path('target/neo/race.sha256').open('w')
 pair='duo' in sys.argv
 if pair:press(32)
 press(64);assert state[0]==2
@@ -453,6 +456,9 @@ for trial in range(33 if 'full' in sys.argv else 1):
   else:
    tick(bot(me,-44 if pair else -5)|(64 if pair and frame%450<5 else 0)|((bot(peer,44)|(64 if frame%340<6 else 0))<<8 if pair else 0))
   now=active();pages.append(int(now!=prev));prev=now
+  if 'hashes' in sys.argv:
+   digest=hashlib.sha256(C.string_at(pic,320*224*4)).hexdigest()
+   print(trial+1,frame,state[3],digest,file=hashes)
   assert state[0]==1 and me[2]<=230 and abs(me[1])<=130,(state,me,n)
   if frame==195 and trial in [0,3,7,24,32]:snap(('duel' if pair else 'race')+str(state[1]+1))
  else:raise AssertionError((state,me,peer))

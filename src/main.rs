@@ -11,6 +11,9 @@ mod motor;
 mod panel;
 mod rear;
 mod ridges;
+#[cfg(test)]
+#[path = "../neo/ir68/tile_pages.rs"]
+mod tile_pages;
 mod tracks;
 use tracks::*;
 #[path = "../neo/assets.rs"]
@@ -55,12 +58,10 @@ impl Canvas {
             *dst = blend(pixel[0], 16) << 16 | blend(pixel[1], 8) << 8 | blend(pixel[2], 0);
         }
     }
-    fn picture(&mut self, raw: &[u8], scale: usize) {
-        for y in 0..224 {
-            for x in 0..320 {
-                let p = 3 * (y * 320 * scale + x) * scale;
-                self.pixels[y * 320 + x] = u32::from_be_bytes([0, raw[p], raw[p + 1], raw[p + 2]])
-            }
+    fn picture(&mut self, raw: &[u8]) {
+        assert!(raw.len() <= self.pixels.len() * 3 && raw.len() % (320 * 3) == 0);
+        for (dst, pixel) in self.pixels.iter_mut().zip(raw.chunks_exact(3)) {
+            *dst = u32::from_be_bytes([0, pixel[0], pixel[1], pixel[2]]);
         }
     }
     fn shadow(&mut self, cx: i32, bottom: i32, w: i32, top: i32) {
@@ -155,7 +156,7 @@ mod tribute_checks {
     #[test]
     fn all_mountain_palettes_used() {
         for course in 0..33 {
-            let theme = word(bank(course as usize), 2);
+            let theme = course_data(course).theme;
             let panorama = ridges::Ridge::get(course, theme);
             let mut used = std::collections::BTreeSet::new();
             for (row, strip) in panorama.ink.chunks_exact(960).enumerate() {

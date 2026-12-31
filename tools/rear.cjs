@@ -2,13 +2,8 @@
 const fs=require('node:fs'),path=require('node:path')
 const {PNG}=require('pngjs')
 const root=path.join(__dirname,'..')
-const graphics=fs.readFileSync(path.join(root,'data/graphics.bin'))
-const cars=graphics.subarray(graphics.readUInt32LE(110*4))
-// The straight-on image of each Amiga depth stage.
-const sizes=[4,11,16,21,26,30,33,36,39,42,45,48,51,54,57,60,62].map(i=>{
- const p=cars.readUInt32BE(i*4)
- return [cars.readUInt16BE(p),cars.readUInt16BE(p+2)]
-})
+const scale=JSON.parse(fs.readFileSync(path.join(root,'data/scale.json'),'utf8'))
+const sizes=scale.slice(0,17),arcadeWidths=scale.slice(17).map(pair=>pair[0])
 const logo=['1000111011101010111','1000101001001010100','1000101001001010001','1110111001001110111']
 const axles=[],intermediate=[],frames=[],unique=new Set()
 function render(data,box,pose,high,level,arcade){
@@ -180,9 +175,7 @@ for(const pitch of [9,3]){
  unique.clear()
  arcade.push(...plan.angles.map((angle,i)=>{
   const {data,box}=capture(plan.id+pitch+'p'+i+'.png')
-  const offset=cars.readUInt32BE(i*4)
-  const width=cars.readUInt16BE(offset)
-  if(cars.readUInt16BE(offset+2)!==sizes[0][1])throw Error('Unexpected Arcade height')
+  const width=arcadeWidths[i]
   return render(data,box,(90-angle)/2,pitch>3,0,{pitch,width})
  }))
  if(unique.size!==9||plan.angles.length!==9)throw Error('Missing or duplicate Arcade pose')

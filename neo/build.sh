@@ -19,18 +19,35 @@ rust="$root/sysroot/usr/bin/rustc"
 # Compile all cartridge assets directly from the repository with the host compiler.
 "$rust" --edition=2021 -O "$src/../src/main.rs" -o "$host/lotus-neo-assets"
 "$host/lotus-neo-assets" "$dst"
+host_port="${IR68_HOST_PORT:-$root/port}"
+two_d="$host_port/ir68_2d/src"
+stream="$host_port/ir68_codegen/tile_stream68.py"
+if cmp -s "$stream" "$src/codegen/tile_stream68.py"; then
+    cp "$stream" "$dst/codegen/"
+    echo "IR68 tile_stream68"
+fi
 native=(--edition=2021 --crate-type=rlib -L "dependency=$host")
 for name in ir68_3d ir68_portal pad68 audio68 ir68_fps ir68_2d; do
-    file="port/$name/lib.rs"
-    case $name in pad68|audio68|ir68_2d) file="port/$name/src/lib.rs";; esac
+    file="$host_port/$name/lib.rs"
+    case $name in pad68|audio68|ir68_2d) file="$host_port/$name/src/lib.rs";; esac
     "$rust" "${native[@]}" --crate-name "$name" "$file" -o "$host/lib$name.rlib"
     native+=(--extern "$name=$host/lib$name.rlib")
 done
 (
     cd "$dst"
-    "$rust" --edition=2021 -Awarnings -L "dependency=$host" --extern "ir68_2d=$host/libir68_2d.rlib" bank.rs -o host/bank
+    cp "$src/pages.rs" .
+    page_args=()
+    if cmp -s "$src/ir68/tile_pages.rs" "$two_d/tile_pages.rs" &&
+       grep -q '^pub mod tile_pages;' "$two_d/assets.rs"; then
+        page_args+=(--cfg kit_tile_pages)
+        echo "IR68 ir68_2d::assets::tile_pages"
+    else
+        cp "$src/ir68/tile_pages.rs" .
+    fi
+    "$rust" "${page_args[@]}" --edition=2021 -Awarnings -L "dependency=$host" --extern "ir68_2d=$host/libir68_2d.rlib" bank.rs -o host/bank
     host/bank
     python3 -B pack.py "$rust"
+    host/bank pages
 )
 # The pinned copy also supports workshops predating ground_light.
 if cmp -s "$src/ir68/ground_light.rs" "$root/port/ir68_3d/ground_light.rs" &&

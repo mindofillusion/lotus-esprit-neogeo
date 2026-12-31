@@ -34,9 +34,8 @@ for (offset,) in struct.iter_unpack('>I', part('idx')):
 poses = len(records) // 64
 assert poses == 1428 + 18
 Path('columns.bin').write_bytes(records)
-# Keep all direct-address planes consecutive after the deduplicated poses.
+# Save the logical layout for the page packer and the reconstruction check.
 end = base + poses*21
 delta = end - base - len(bank)//128
 assert delta > 0
-Path('video.bin').write_bytes(rom[:128*base]+bank+rom[128*end:])
-Path('layout.rs').write_text(f'const SAVED:u32={delta};\n')
+Path('direct.bin').write_bytes(rom[:128*base]+bank+rom[128*end:])

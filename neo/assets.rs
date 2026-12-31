@@ -89,11 +89,11 @@ pub fn export_neo(out: &std::path::Path) {
     ];
     a.palette(4, &logo);
     a.mark("TITLE");
-    v.picture(include_bytes!("../data/ui0.rgb"), 3);
+    v.picture(include_bytes!("../data/title.rgb"));
     v.tribute();
     a.image(320, 128, &logo, &v.pixels[..320 * 128]);
     a.mark("CREDITS");
-    v.picture(include_bytes!("../data/ui1.rgb"), 1);
+    v.picture(include_bytes!("../data/ui1.rgb"));
     a.image(320, 224, &logo, &v.pixels);
     a.palette(5, &panel::PAINT);
     a.palette(6, &panel::LEATHER);
@@ -232,11 +232,11 @@ pub fn export_neo(out: &std::path::Path) {
     let mut profiles = Vec::new();
     a.mark("SKIES");
     for course in 0..33 {
-        let data = bank(course as usize);
-        let theme = word(data, 2);
+        let data = course_data(course);
+        let theme = data.theme;
         let scene = art::Landscape::new(theme, course);
         let mountains = ridges::Ridge::get(course, theme);
-        let col = |k: usize| word(data, 4 + 2 * k);
+        let col = |k: usize| data.colors[k-3];
         let sky = |x: i32, y: i32| scene.sky(x, y);
         let mut p = vec![0];
         for altitude in [-80, -70, -63, -56, -49, -43, -36, -29, -22, -16, -10, -4, 2] {
@@ -290,8 +290,7 @@ pub fn export_neo(out: &std::path::Path) {
         a.palette(128 + course as usize, &next);
         for sample in 0..256 {
             let z = sample * LAP / 256;
-            let (seg, _) = segment(course, z);
-            let elev = data[scene_offset(seg as u16) as usize + 1] as i8;
+            let elev = data.slope(z);
             let grade = if elev == 0 {
                 1
             } else if elev < 0 {
@@ -299,7 +298,7 @@ pub fn export_neo(out: &std::path::Path) {
             } else {
                 0
             };
-            let curve = (bend(course, z) + 35) / 10;
+            let curve = (data.bend(z) + 35) / 10;
             let tree = match theme {
                 0 | 3 | 9 => 1,
                 2 => 2,
@@ -312,7 +311,7 @@ pub fn export_neo(out: &std::path::Path) {
         // across the lap boundary. One record for eight units of distance.
         let mut headings = vec![0i32; 1025];
         for i in 0..1024 {
-            headings[i + 1] = headings[i] + bend(course, i as i32 * LAP / 1024);
+            headings[i + 1] = headings[i] + data.bend(i as i32 * LAP / 1024);
         }
         let closure = (headings[1024] + 3840).div_euclid(7680) * 7680 - headings[1024];
         for i in 0..1024 {
@@ -321,9 +320,8 @@ pub fn export_neo(out: &std::path::Path) {
             for k in -7i32..=7 {
                 let w = 8 - k.abs();
                 let z = (i as i32 + 5 + k) * LAP / 1024;
-                curve += bend(course, z) * w;
-                let (seg, _) = segment(course, z);
-                let e = data[scene_offset(seg as u16) as usize + 1] as i8;
+                curve += data.bend(z) * w;
+                let e = data.slope(z);
                 slope -= e as i32 * w;
             }
             let turn = (curve * 80 / 30 / 64).clamp(-80, 80);
@@ -505,7 +503,7 @@ pub fn export_neo(out: &std::path::Path) {
             }
         }
     }
-    // link.py enforces the 32 MiB limit on video.bin after packing.
+    // link.py enforces the 16 MiB limit on video.bin after packing.
     println!("C-ROM before packing {} bytes", a.c.len());
     std::fs::write(out.join("c1.bin"), a.c).unwrap();
     std::fs::write(out.join("pal.bin"), a.pal).unwrap();
