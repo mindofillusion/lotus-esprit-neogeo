@@ -175,3 +175,7 @@ Le script prépare les tuiles et les circuits avec Rust, compile le programme po
 Projet indépendant dirigé par [mindofillusion](https://github.com/mindofillusion), développé avec Codex, l’agent de programmation d’OpenAI.
 
 Jeu original de Shaun Southern et Andrew Morris, édité par Gremlin en 1990. Les ressources d’origine restent celles de leurs auteurs respectifs.
+
+## Licence
+
+Le code et la documentation propres au portage Neo Geo sont distribués sous [licence MIT](LICENSE). Les éléments du jeu Amiga et les autres ressources tierces conservent leurs droits respectifs. Le [modèle 3D de la Lotus et ses adaptations](docs/Sketchfab.md) restent soumis aux conditions de la [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

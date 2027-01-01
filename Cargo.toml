@@ -2,4 +2,5 @@
 name = "lotus-neo-assets"
 version = "0.8.21"
 edition = "2021"
+license = "MIT"
 publish = false
