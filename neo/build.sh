@@ -3,19 +3,23 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$src/../target/neo"
 dst="$(cd "$src/../target/neo" && pwd)"
-cd "${IR68_KIT:?Set IR68_KIT to the installed IR68 workshop}"
+IR68_KIT="$(cd "${IR68_KIT:?Set IR68_KIT to the installed IR68 workshop}" && pwd)"
+export IR68_KIT
+cd "${IR68_SOURCE:-$IR68_KIT}"
 root="$PWD"
+export IR68_SOURCE="$root"
 source ./env.sh
 mkdir -p "$dst/codegen"
 cp "$src"/codegen/*.py "$src"/codegen/*.s "$dst/codegen/"
 cp "$src/../data/corridors.bin" "$src/../src/body.rs" "$src/cart.rs" "$src/motor.rs" "$src/pal.rs" "$src/engine.asm" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
-export PYTHONPATH="$root/console:$PYTHONPATH" IR68_VASM="$root/vasmm68k_mot"
-args=(--edition=2021 --target m68k-unknown-linux-gnu -Ctarget-cpu=M68000 -Crelocation-model=static -Copt-level=1 -Ccode-model=large -Cpanic=abort -Coverflow-checks=off -Ccodegen-units=1 --crate-type=rlib --extern core="$root/lab/IR68/libcore-m68k.rmeta" --extern compiler_builtins="$root/lab/IR68/libcompiler_builtins-m68k.rmeta" -L "dependency=$root/lab/IR68")
+export PYTHONPATH="$root/console:$PYTHONPATH" IR68_VASM="${IR68_VASM:-$IR68_KIT/vasmm68k_mot}"
+args=(--edition=2021 --target m68k-unknown-linux-gnu -Ctarget-cpu=M68000 -Crelocation-model=static -Copt-level=1 -Ccode-model=large -Cpanic=abort -Coverflow-checks=off -Ccodegen-units=1 --crate-type=rlib --extern core="$IR68_KIT/lab/IR68/libcore-m68k.rmeta" --extern compiler_builtins="$IR68_KIT/lab/IR68/libcompiler_builtins-m68k.rmeta" -L "dependency=$IR68_KIT/lab/IR68")
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
 # Use the same host dependency order as ir68_2d/compiler.sh.
 host="$dst/host"
 mkdir -p "$host"
-rust="$root/sysroot/usr/bin/rustc"
+rust="$IR68_KIT/sysroot/usr/bin/rustc"
+if [[ ! -x "$rust" ]]; then rust="$(command -v rustc)"; fi
 # Compile all cartridge assets directly from the repository with the host compiler.
 "$rust" --edition=2021 -O "$src/../src/main.rs" -o "$host/lotus-neo-assets"
 "$host/lotus-neo-assets" "$dst"
@@ -59,13 +63,13 @@ else
     echo 'IR68 ground_light (local copy)'
 fi
 for crate in ir68_race ir68_traffic ir68_3d; do
-    "$root/sysroot/usr/bin/rustc" "${args[@]}" -Zalways-encode-mir --emit=metadata --crate-name "$crate" "$root/port/$crate/lib.rs" -o "$dst/lib$crate.rmeta"
+    RUSTC_BOOTSTRAP=1 "$rust" "${args[@]}" -Zalways-encode-mir --emit=metadata --crate-name "$crate" "$root/port/$crate/lib.rs" -o "$dst/lib$crate.rmeta"
 done
-"$root/sysroot/usr/bin/rustc" "${args[@]}" --extern ir68_3d="$dst/libir68_3d.rmeta" --extern ir68_race="$dst/libir68_race.rmeta" --extern ir68_traffic="$dst/libir68_traffic.rmeta" --emit=llvm-ir,asm,obj "$dst/cart.rs" --out-dir "$dst"
+"$rust" "${args[@]}" --extern ir68_3d="$dst/libir68_3d.rmeta" --extern ir68_race="$dst/libir68_race.rmeta" --extern ir68_traffic="$dst/libir68_traffic.rmeta" --emit=llvm-ir,asm,obj "$dst/cart.rs" --out-dir "$dst"
 cd "$dst"
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"
 pasmo="${PASMO:-$(command -v pasmo || true)}"
-if [[ -z "$pasmo" ]]; then pasmo="$root/tmp/pasmo/usr/bin/pasmo"; fi
+if [[ -z "$pasmo" ]]; then pasmo="$IR68_KIT/tmp/pasmo/usr/bin/pasmo"; fi
 cp "$src/music"/{segments.bin,markers.bin,instruments.bin,music.v1,songs.inc,instruments-tail.asm,interactive.asm} .
 cp engine.asm audio68.asm
 "$pasmo" --bin interactive.asm engine.bin engine.sym

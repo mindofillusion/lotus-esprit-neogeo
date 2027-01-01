@@ -123,7 +123,7 @@ def lower(folder):
         result = streams(result, selected)
     if not selected:
         return
-    guard = Path(os.environ["IR68_KIT"]) / "port/ir68_3d/tools/ccr.py"
+    guard = Path(os.environ.get("IR68_SOURCE") or os.environ["IR68_KIT"]) / "port/ir68_3d/tools/ccr.py"
     runpy.run_path(str(guard))["check_assembly"](result)
     optimized = assemble_prepared(result, raw.read_bytes(), folder)
     asm.write_text(result)

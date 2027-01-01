@@ -2,10 +2,11 @@
 
 [Retour au jeu](../README.md) · [Contacts et télémétrie](validation-0821.md) · [Conduite et volant](validation-0820.md)
 
-Pour vérifier la version compilée, lancer depuis la racine du dépôt les commandes suivantes avec IR68_KIT et GEO_CORE configurés. Le test de télémétrie utilise les relevés fournis, sans disquette ni BIOS Amiga.
+Pour vérifier la version compilée, lancer depuis la racine du dépôt les commandes suivantes avec IR68_KIT et GEO_CORE configurés. Si les sources publiques sont séparées du kit, définir aussi IR68_SOURCE vers leur dossier neogeo. [Reproduction de la ROM et contrôle SHA-256](validation-0821.md#reproduire-la-rom-publiée-avec-ir68-public). Le test de télémétrie utilise les relevés fournis, sans disquette ni BIOS Amiga.
 
 ~~~bash
 bash neo/build.sh
+sha256sum -c neo/rom-0821.sha256
 python3 neo/check_mvs.py
 python3 neo/probe.py
 python3 neo/test.py

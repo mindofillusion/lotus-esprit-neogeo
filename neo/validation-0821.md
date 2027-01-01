@@ -69,10 +69,39 @@ OUT="$PWD/target" python3 neo/bench/film.py encode
 
 Le banc PUAE enregistre chaque pas depuis la mémoire émulée. Dans les fichiers bruts a0, a23 et a-16, le pas zéro correspond à la ligne 30 en comptant depuis zéro. Une ligne contient 204 mots de 16 bits en ordre grand-boutiste. Les positions et vitesses de référence sont indépendantes des images utilisées pour le montage.
 
-## ROM publiée et compilation avec IR68 public
+## Reproduire la ROM publiée avec IR68 public
 
-La ROM jointe à la release est celle de la vidéo. Son SHA-256 est `ccde614fae76a7019d9e3e8b373231546cc7aa7f6908b1c721753a3f91e0942e`. Une nouvelle compilation avec le même atelier a produit un fichier identique.
+La [ROM de la vidéo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-the-tribute.neo) reste la référence. La compilation avec [IR68 b8122b4](https://github.com/mindofillusion/ir68/commit/b8122b41bde04485272b8ad8b5cd1c64978eb171) donne exactement les mêmes 19 140 608 octets. L’empreinte SHA-256 est `ccde614fae76a7019d9e3e8b373231546cc7aa7f6908b1c721753a3f91e0942e`.
 
-Avec les bibliothèques et le générateur du [dépôt public IR68](https://github.com/mindofillusion/ir68/tree/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo), la ROM de contrôle porte le SHA-256 `05541e1637f366bace4477d81a605ef3d4176330214cea0f41467d06381e7d36`. Le code 68000 de la fonction de rendu réserve 228 octets de pile au lieu de 224 et décale les accès correspondants. Les 59 octets qui diffèrent se trouvent dans P1. Les banques graphiques et sonores sont identiques.
+### Vérification sous Linux
 
-La [comparaison des deux compilations](../mesures/ir68-public-0821.csv) a contrôlé les états de course, les palettes et la mémoire vidéo sur 328 158 pas cumulés, soit 33 circuits en solo et en duo, sans divergence observée. Le contrôle des jalons avec les deux moteurs actifs valide les boucles, la pause, la reprise et le retour au menu pour [Turbo Injection](../mesures/day.log) et [Midnight Express](../mesures/night.log).
+Utiliser le script de construction de la branche principale de Lotus. Il accepte un dossier de sources IR68 distinct du dossier d’outils. Le code de la ROM, les données, le tag v0.8.21 et les fichiers de la release sont inchangés.
+
+Le profil contrôlé utilise rustc 1.85.1, LLVM 19.1.7, Python 3.13, llvmlite 0.44, les binutils GNU m68k 2.44, VASM et Pasmo. Le [guide Debian 13](https://github.com/mindofillusion/ir68/blob/b8122b41bde04485272b8ad8b5cd1c64978eb171/neogeo/DEBIAN.md) explique la préparation des métadonnées Rust et de VASM. Installer également Pasmo. Le script utilise le compilateur du kit s’il est présent, sinon celui du PATH.
+
+Depuis la racine du jeu, avec le dépôt IR68 dans le répertoire voisin et le kit déjà installé, exécuter les commandes suivantes. Pour conserver un autre état de travail d’IR68, utiliser un clone distinct.
+
+~~~bash
+git -C ../ir68 checkout --detach b8122b41bde04485272b8ad8b5cd1c64978eb171
+export IR68_SOURCE="$(cd ../ir68/neogeo && pwd)"
+export IR68_KIT="$HOME/ir68-debian13"
+bash neo/build.sh
+sha256sum -c neo/rom-0821.sha256
+~~~
+
+Le contrôle lit le fichier produit, sans le modifier. Pour une comparaison directe, si la ROM téléchargée est dans le répertoire parent, lancer aussi `cmp ../Lotus-the-tribute.neo target/neo/Lotus-the-tribute.neo`. Le code de retour zéro confirme l’égalité octet par octet.
+
+### Origine des 59 différences
+
+Le [générateur antérieur](https://github.com/mindofillusion/ir68/tree/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo) produisait l’empreinte `05541e1637f366bace4477d81a605ef3d4176330214cea0f41467d06381e7d36`. Les fichiers LLVM, assembleur et objet bruts émis par Rust étaient identiques. La différence apparaissait ensuite dans la passe [spills](https://github.com/mindofillusion/ir68/blob/b8122b41bde04485272b8ad8b5cd1c64978eb171/neogeo/port/ir68_codegen/flags68.py) de la fonction de rendu.
+
+Le 68000 sauvegarde quatre octets par registre avec MOVEM.L. Dans cette fonction, deux sauvegardes commençaient aux décalages 74 et 76 par rapport au pointeur de pile. La première case avait déjà servi à un octet temporaire. IR68 déplaçait les deux sauvegardes alors que le départ de celle à 76 libérait déjà la place nécessaire. La correction conserve la case à 74 après vérification des autres accès. La réservation de pile revient de 228 à 224 octets.
+
+| Valeurs modifiées dans P1 avant correction | Octets différents |
+| --- | ---: |
+| Réservation et libération de la pile | 2 |
+| Accès à la case déplacée de 74 à 192 | 7 |
+| Accès aux autres cases décalées de quatre octets | 50 |
+| Total à taille de fichier constante | 59 |
+
+Les banques graphiques et sonores étaient déjà identiques. La [comparaison historique sous Musashi](../mesures/ir68-public-0821.csv) avait vérifié les états de course, les palettes et la mémoire vidéo sur 328 158 pas cumulés, soit 33 circuits en solo et en duo, sans divergence observée. La version corrigée passe aussi la comparaison binaire intégrale et les trois essais de télémétrie.

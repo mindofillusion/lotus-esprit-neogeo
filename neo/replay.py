@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 kit = Path(os.environ["IR68_KIT"])
-sys.path.insert(0, str(kit / "console"))
+sys.path.insert(0, str(Path(os.environ.get("IR68_SOURCE") or kit) / "console"))
 from elf68 import link
 
 def inputs(root):

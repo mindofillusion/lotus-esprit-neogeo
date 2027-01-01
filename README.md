@@ -159,11 +159,13 @@ La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le j
 
 ## Construire la ROM
 
-Sur Linux avec l’atelier IR68 et Pasmo installés, lancer depuis la racine du dépôt.
+Avec le kit Linux, les sources publiques d’IR68 et Pasmo, la compilation reproduit la ROM publiée octet par octet. Voir les [versions des outils et le détail de la correction](neo/validation-0821.md#reproduire-la-rom-publiée-avec-ir68-public). Depuis la racine du jeu, avec le dépôt IR68 voisin, lancer les commandes suivantes.
 
 ~~~bash
-export IR68_KIT=/chemin/vers/atelier
+export IR68_KIT=/chemin/vers/le/kit
+export IR68_SOURCE="$(cd ../ir68/neogeo && pwd)"
 bash neo/build.sh
+sha256sum -c neo/rom-0821.sha256
 ~~~
 
 Le script prépare les tuiles et les circuits avec Rust, compile le programme pour le MC68000 et produit `target/neo/Lotus-the-tribute.neo`. Les banques graphiques sont incluses. [Prérequis, tests et structure de la cartouche](neo/README.md#chaîne-de-compilation) · [Générateur de code local](neo/codegen/race68.py)
