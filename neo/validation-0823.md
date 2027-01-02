@@ -1,5 +1,7 @@
 # Lotus 0.8.23 · Défilement et visibilité
 
+[Vidéo comparative](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.24/Lotus-0.8.23-Italie.mp4) · [Sources de cette étape](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/95f8f200f72ba095f941264d27e62083b3b0e5f8)
+
 Le comparatif italien montre la version Amiga 500, la Neo Geo 0.8.22 et la Neo Geo 0.8.23. Les trois écrans suivent les mêmes commandes à 50 Hz, avec 19 adversaires en solo et 18 en duo. La vidéo de 44 secondes est muette. La banque audio et le programme sonore de la ROM sont inchangés.
 
 | Séquence | Début dans la vidéo | Temps en course |

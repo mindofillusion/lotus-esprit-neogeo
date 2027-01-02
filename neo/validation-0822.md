@@ -1,5 +1,7 @@
 # Lotus 0.8.22 · Italie, trafic actif
 
+[Vidéo comparative](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.24/Lotus-0.8.22-Amiga-NeoGeo.mp4) · [Sources de cette étape](https://github.com/mindofillusion/lotus-esprit-neogeo/tree/1ec37234b523619ea0126246b906a94f3c717264)
+
 Cette version de travail cible la Neo Geo MVS. Le portage reste en Rust avec IR68. La ROM utilise les données de circuit et les réglages issus des essais sur la disquette fournie. Elle ne contient aucune routine du programme Amiga, aucun relevé de position ni aucune séquence de manette.
 
 ## Conduite et décor

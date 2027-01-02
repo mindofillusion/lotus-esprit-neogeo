@@ -1,0 +1,8 @@
+P1 bytes 1017548 / 1048576  free 31028
+M1 bytes 28618 / 131072  free 102454
+C bytes 11517312 / 16777216  free 5259904
+S1 131072 bytes, V1 590592 / 1048576, free 457984, V2 absent
+C1 + C2  4194304 + 4194304 bytes
+C3 + C4  4194304 + 4194304 bytes
+PASS logical MVS capacity and C round trip
+ROM SHA256 3d47f4f59e4e538db05c52339db9ab1aae2eb49f02a7212b019dc15a236f9719

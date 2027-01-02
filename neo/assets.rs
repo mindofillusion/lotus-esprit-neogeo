@@ -396,10 +396,11 @@ pub fn export_neo(out: &std::path::Path) {
             0x4c4947,
             surface[1].saturating_add(0x101010),
         ]);
-        // Half a period later, the same pixels show the opposite verge,
-        // kerb and road. Ink 13/14 switches the broken lane markings.
+        // The second palette advances the ground by 64 units. This is
+        // a full kerb cycle, so keep inks 2 and 6 in the same order.
+        // Grass and asphalt invert, and inks 13/14 switch the lane paint.
         let mut next = surface.clone();
-        for k in 1..=3 {
+        for k in [1, 3] {
             next.swap(k, k + 4);
         }
         surface.extend([surface[9], surface[7]]);
@@ -467,6 +468,8 @@ pub fn export_neo(out: &std::path::Path) {
                         // Equal lengths in world space compress into the horizon.
                         let z = 9216 / (d + 2) + 16 * phase;
                         let dark = (z >> 6) & 1 == 0;
+                        // Two 16-unit phases per colour, independent of the ground.
+                        let kerb = if z & 32 == 0 { 2 } else { 6 };
                         let edge = (half / 13).max(1);
                         let paint = (half / 46).max(1);
                         for (x, pixel) in row.iter_mut().enumerate() {
@@ -483,11 +486,7 @@ pub fn export_neo(out: &std::path::Path) {
                                 // Sub-pixel kerbs and paint merge into the tarmac.
                                 3
                             } else if offset >= half - edge {
-                                if dark {
-                                    2
-                                } else {
-                                    6
-                                }
+                                kerb
                             } else if offset >= half - edge - paint {
                                 9
                             } else if half >= 9 && (offset - half / 3).abs() < paint {
