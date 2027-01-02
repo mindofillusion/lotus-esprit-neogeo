@@ -266,6 +266,7 @@ unsafe fn draw(tile: u32, pal: u16, x: i16, y: i16, w: u16, h: u16) {
         // foothills their own palette without adding a sprite column.
         2 if pal == 231 || pal < 8 => upload::<2>(tile as u16, a, at, w, 2),
         2 => upload::<2>(tile as u16, a + (112 << 8), at, w, 2),
+        3 if (48..52).contains(&pal) || pal == 87 => upload::<3>(tile as u16, a, at, w, 6),
         3 => upload::<3>(tile as u16, a, at, w, 3),
         4 => upload::<4>(tile as u16, a, at, w, 4 + skip as u16),
         5 => upload::<5>(tile as u16, a, at, w, 7),
@@ -569,6 +570,10 @@ unsafe extern "C" fn grid_slot(i: u16, base: u16) {
         s.x = if i == 0 { -64 } else { 64 };
         p.x = transverse(s.x);
         player(i).x = (s.x as i32) << 16;
+        // In split screen P2 replaces the nearest rival, including its grid offset.
+        if i == 1 {
+            advance(p, s, QUEUE);
+        }
     } else {
         let prev = motion(i - 1);
         s.raw = prev.raw;
@@ -729,6 +734,83 @@ fn width(gap: i32, dx: i16, a: i16, b: i16) -> i16 {
         body::clearance(-z, b, a, 64)
     }
 }
+// Four object slots per segment. The table stores the centre in sixteenths
+// and the combined half-width or response type. Rendering reads the same slots.
+static ROADSIDE: &[u8; 67584] = include_bytes!("roadside.bin");
+#[inline(always)]
+unsafe fn roadside(slot: u16) -> *const u8 {
+    ROADSIDE.as_ptr().add(((LOTUS.course as usize) << 11) + (slot as usize) * 2)
+}
+
+#[inline(never)]
+unsafe fn verge(p: &mut Driver, s: &mut Motion, d: &mut pal::Player, track: i32) {
+    // The test zone starts when the nose passes the marker and ends as
+    // the rear catches up. Test the swept length even while off the road.
+    let mut nose = track + s.velocity as i32 + CAR;
+    if nose & CAR != 0 {
+        return;
+    }
+    if nose >= LAP_RAW {
+        nose -= LAP_RAW;
+    }
+    let marker = roadside((nose >> 14) as u16);
+    let kind = *marker.add(1);
+    if kind == 0 {
+        return;
+    }
+    let (centre, radius) = match kind {
+        1 => (if s.x < 0 { -288 } else { 288 }, 40),
+        131 => (*marker as i8 as i16 * 16, 72),
+        128 | 129 | 162 | 163 => (*marker as i8 as i16 * 16, 64),
+        _ => (*marker as i8 as i16 * 16, kind as i16),
+    };
+    let dx = centre - s.x;
+    if dx < -radius || dx >= radius {
+        return;
+    }
+    if kind == 163 {
+        s.velocity -= s.velocity.saturating_sub(3413) >> 1;
+        return;
+    }
+    let force = 16 + (s.velocity >> 9) as i16;
+    if kind == 162 {
+        if d.feedback != 0 {
+            return;
+        }
+    } else {
+        s.velocity >>= 1;
+        p.flash = force as u16;
+    }
+    d.kick = if dx < 0 { force } else { -force };
+    d.feedback = if dx < 0 { -8 } else { 8 };
+}
+
+// Keep the broad phase independent of the sprite and Driver arrays.
+// Scan backwards so a correction can resume at the next lower slot.
+#[inline(never)]
+unsafe extern "C" fn candidate(mut last: u16, centre: i32) -> u16 {
+    // A lap spans an integer number of segments. All three windows
+    // have identical low words and only a quarter segment can match.
+    const MIN16: u16 = (2 * CAR as u16).wrapping_neg();
+    const MIN32: u32 = (2 * CAR as u32).wrapping_neg();
+    let high = centre + CAR;
+    let before = high - LAP_RAW;
+    let after = high + LAP_RAW;
+    let mut ptr = core::ptr::addr_of!(FLEET).cast::<Motion>().add(last as usize);
+    while last > 0 {
+        ptr = ptr.sub(1);
+        let value = (*ptr).raw;
+        if (value - high) as u16 >= MIN16 &&
+            ((value - high) as u32 >= MIN32 ||
+             (value - before) as u32 >= MIN32 ||
+             (value - after) as u32 >= MIN32) {
+            break;
+        }
+        last -= 1;
+    }
+    last
+}
+
 #[inline(never)]
 unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
     let p = &mut *car(i);
@@ -760,36 +842,41 @@ unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
     // controls and transmission are sampled.
     // The reference latches ground contact every other simulation
     // step, before lateral integration. Each player owns a sample.
-    if LOTUS.time & 1 == 0 {
-        d.ground = s.x;
+    // The two views sample on opposite ticks. In split screen P1's
+    // surface flag reaches the engine one tick after sampling.
+    if (LOTUS.time & 1) == i {
+        d.sample = s.x;
+    }
+    if LOTUS.players == 1 || i == 1 || LOTUS.time & 1 != 0 {
+        d.ground = d.sample;
     }
     d.travel(s.velocity, p.brake == 0 && s.direction != 0, bend);
     s.x = (d.x >> 16) as i16;
     let mut travel = s.velocity as i32;
+    verge(p, s, d, track);
     let mut j = 20;
     while j > 0 {
-        j -= 1;
-        if j == i {
+        let centre = s.raw + travel;
+        let found = candidate(j, centre);
+        if found == 0 { break; }
+        j = found - 1;
+        if j == i { continue; }
+        let other = motion(j);
+        let dz = relative(other.raw, centre);
+        let dx = s.x - other.x;
+        if dx.abs() > 96 {
             continue;
         }
         let q = &mut *car(j);
         if q.place != 0 {
             continue;
         }
-        let other = motion(j);
-        let dz = relative(other.raw, s.raw + travel);
-        if dz < -CAR || dz >= CAR {
-            continue;
-        }
-        let dx = s.x - other.x;
-        if dx.abs() > 96 {
-            continue;
-        }
         let bot = j >= LOTUS.players;
         let angle = if bot { q.steer / 2 } else { q.steer };
         // Retain the reference side contact zone even at a tapered tip.
         let limit = width(dz, dx, p.steer, angle).max(64);
-        if dx.abs() >= limit {
+        // The reference interval includes the right edge only.
+        if dx < 1 - limit || dx > limit {
             continue;
         }
         if dz >= 0 && s.velocity > other.velocity {
@@ -832,9 +919,9 @@ unsafe extern "C" fn drive(i: u16, key: u16, edge: u16) {
         }
     }
     advance(p, s, travel);
-    // Both controls are sampled after the two launch ticks. The
+    // Duo latches input one tick later than solo. The
     // throttle becomes active again one tick after the impulse.
-    let controls = if LOTUS.time <= 151 { 0 } else { key };
+    let controls = if LOTUS.time <= 150 + LOTUS.players { 0 } else { key };
     let power = controls & 48 == 16 && d.kick == 0;
     s.velocity = d.tick(s.velocity, controls, hill);
     s.direction = if power { 1 } else { 0 };
@@ -1217,6 +1304,70 @@ unsafe extern "C" fn convoy(
     }
 }
 
+#[inline(never)]
+unsafe extern "C" fn scenery(
+    id: u16, theme: u16, lane: i16, fine: i16, turn: i16,
+    horizon: i16, depth: i16, y: i16, cockpit: u16,
+) {
+    let low = depth == 40;
+    // Project the same markers tested by verge(), using the convoy's
+    // ground plane. Keep at most two nearby objects per viewport.
+    let mut here = (motion(id).raw + LAP_RAW - 344064) as u32;
+    if here >= LAP_RAW as u32 {
+        here -= LAP_RAW as u32;
+    }
+    if here >= LAP_RAW as u32 {
+        here -= LAP_RAW as u32;
+    }
+    let slots = (LAP_RAW >> 14) as u16;
+    let mut slot = ((here + 16383) >> 14) as u16;
+    let phase = ((here.wrapping_neg() & 16383) * 3 >> 10) as u16;
+    let mut budget: u16 = if cockpit != 0 { 1 } else { 2 };
+    let mut count = 0;
+    while count < 8 && budget > 0 {
+        if slot >= slots { slot = 0; }
+        let marker = roadside(slot);
+        let hit = *marker.add(1) as u16;
+        if hit == 0 {
+            let skip = *marker as u16;
+            slot += skip;
+            count += skip;
+            continue;
+        }
+        let z = (phase + count * 48) as usize;
+        slot += 1;
+        count += 1;
+        let u = *DIST.get_unchecked(z >> 2) as i16;
+        let foot = horizon + ((depth * u) >> 7);
+        let patch = hit >= 162;
+        let sz = ((u >> 4) as u16).min(if low { 3 } else { 7 });
+        let trim = *[2u16, 2, 1, 1, 1, 1, 0, 0].get_unchecked(sz as usize);
+        let mut offset = if hit == 1 { -18 } else { *marker as i8 as i16 };
+        loop {
+            let x = axis(lane, fine, turn, u) + ((offset * u) >> 4);
+            if x >= -28 && x < 348 && (!low || foot >= (sz as i16 + 1) * 16) {
+                if patch {
+                    let step = (u as u16 >> 5).min(3);
+                    draw(PATCHES - SAVED + (3*step) as u32, 85 + (hit as u16 - 162),
+                         x-24, y+foot-14, 3, 1);
+                } else {
+                    let board = hit >= 128;
+                    let bank = if board { 4 + (hit - 128).min(2) } else { theme };
+                    let palette = if board { 87 } else { 48 + theme };
+                    // Small poses have only transparent rows above the crown.
+                    let rows = if sz < 2 { 1 } else if sz < 4 { 3 } else { 6 };
+                    draw(TREES - SAVED + ((bank * 8 + sz) * 30 + trim * 6 + 6 - rows) as u32,
+                         palette, x - 40 + trim as i16 * 16,
+                         y + foot - 16 * rows as i16, 5 - trim * 2, rows);
+                }
+                budget -= 1;
+            }
+            if hit != 1 || offset > 0 || budget == 0 { break; }
+            offset = 18;
+        }
+    }
+}
+
 unsafe fn render(id: u16) {
     let pos = position(id);
     let view_start = FIRST;
@@ -1312,39 +1463,7 @@ unsafe fn render(id: u16) {
         }
     }
 
-    let kind = t >> 5;
-    let mut tree = 0;
-    while tree < (if cockpit { 0 } else { 2 }) {
-        let j = tree;
-        tree += 1;
-        let d = (ir68_traffic::gap(0, 0, p.z + j * 83, 0) & 255) as i16;
-        let u = 6 + (((d as u16) * (d as u16)) >> 9) as i16;
-        let side = if ((p.z + j * 83) >> 8 ^ j) & 1 == 0 {
-            -1
-        } else {
-            1
-        };
-        let x = axis(lane, fine, turn, u) + side * (u * 2 + 14);
-        let sz = ((u >> 4) as u16).min(if split { 3 } else { 7 });
-        let foot = horizon + ((depth * u) >> 7);
-        let trim = if sz < 2 {
-            2
-        } else if sz < 6 {
-            1
-        } else {
-            0
-        };
-        if x >= -28 && x < 348 && (!split || id == 0 || foot >= (sz as i16 + 1) * 16) {
-            draw(
-                TREES - SAVED + ((kind * 8 + sz) * 30 + trim * 6) as u32,
-                48 + kind,
-                x - 40 + trim as i16 * 16,
-                y + foot - 96,
-                5 - trim * 2,
-                6,
-            );
-        }
-    }
+    scenery(id, t >> 5, lane, fine, turn, horizon, depth, y, cockpit as u16);
     let gap = core::ptr::addr_of_mut!(NEAR).cast::<i16>();
     let angles = gap.add(2 * VISIBLE);
 
@@ -1509,7 +1628,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.21");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.22");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {

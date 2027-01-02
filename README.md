@@ -1,39 +1,34 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · Rust et IR68 · 0.8.21**
+**Neo Geo · Rust et IR68 · 0.8.22 · Version de travail**
 
-[**Télécharger la ROM .neo**](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-the-tribute.neo) · [Sources et mesures](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-0.8.21-Sources.zip) · [Vidéo comparative](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4) · [Notes de version](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.21)
+[Essais Amiga et Neo Geo](neo/validation-0822.md) · [Mesures](mesures/0822) · [Empreinte de la ROM](neo/rom-0822.sha256) · [Dernière publication 0.8.21](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.21)
 
 33 circuits, 20 voitures, deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote choisit indépendamment sa caméra.
 
-| Vue arrière | Capot | Cockpit |
-| --- | --- | --- |
-| ![Solo arrière](docs/neo/0821/solo-chase.png) | ![Solo capot](docs/neo/0821/solo-hood.png) | ![Solo cockpit](docs/neo/0821/solo-cockpit.png) |
-| ![Duo arrière](docs/neo/0821/two-chase.png) | ![Duo capot](docs/neo/0821/two-hood.png) | ![Duo cockpit](docs/neo/0821/two-cockpit.png) |
+## Italie avec les adversaires
 
-## Collisions en Italie
+La 0.8.22 recale le départ du second joueur, les contacts de bord de piste et la lecture du sol en écran partagé. La projection et les collisions utilisent désormais les mêmes emplacements pour les panneaux et les obstacles.
 
-À 12,52 secondes du départ, la voiture rouge heurte un adversaire et passe de 194 à 121 km/h. Un bref appui à gauche au départ suffit à éviter le choc sur les deux machines. La [vidéo de 47 secondes](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4) montre le départ en temps réel, puis cinq ralentis avec les 19 adversaires actifs.
+| Solo · 19 adversaires | Duo · 18 adversaires |
+| --- | --- |
+| [![Panneaux et trafic](docs/neo/0822/solo.png)](docs/neo/0822/solo.png) | [![Premier virage](docs/neo/0822/duo.png)](docs/neo/0822/duo.png) |
 
-[![Italie sur Amiga et Neo Geo, chocs et évitement](docs/neo/0821/italie.png)](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4)
-
-Les contacts dépendent de la position des voitures sur la piste, indépendamment de la taille des sprites. Le portage tient compte de la longueur des voitures, de leur braquage et du côté touché. Les adversaires conservent leur ordre physique lors des changements d’allure.
-
-Sur trois départs de 13,12 s chacun, la distance parcourue, le déport latéral entier et la vitesse interne des vingt voitures concordent avec les relevés Amiga. [Protocole, résultats et limites](neo/validation-0821.md) · [Conduite, adversaires et volant](neo/validation-0820.md)
+Sur les deux tours du test solo, les 3 898 relevés du pilote concordent avec les mesures sur Amiga. La position des adversaires et les conditions d’arrivée présentent encore des écarts. En duo, à 22,90 s dans l’essai en courbe, [J2 rejoint J1](docs/neo/0822/contact.png) et ressort à 91 km/h sur Amiga contre 146 km/h sur Neo Geo. La [fiche de validation](neo/validation-0822.md) détaille les essais et les écarts mesurés.
 
 ## Musique et moteurs
 
-**Turbo Injection** accompagne les circuits de jour et **Midnight Express** le circuit de nuit. Les deux projets [Tracker68](neo/music) utilisent le profil instrumental du YM2610. Les jalons permettent de reprendre une phrase ou de bifurquer vers une autre section pendant que les moteurs restent actifs. [Fonctionnement d’Audio68](https://github.com/mindofillusion/ir68/blob/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo/port/audio68/Interactif.md) · [Tests de jour](mesures/day.log) · [Tests de nuit](mesures/night.log)
+**Turbo Injection** accompagne les circuits de jour et **Midnight Express** le circuit de nuit. Les deux projets [Tracker68](neo/music) utilisent le profil instrumental du YM2610. Les jalons permettent de reprendre une phrase ou de bifurquer vers une autre section pendant que les moteurs restent actifs. [Fonctionnement d’Audio68](https://github.com/mindofillusion/ir68/blob/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo/port/audio68/Interactif.md) · [Tests de jour](mesures/0822/day.log) · [Tests de nuit](mesures/0822/night.log)
 
-## Cadence de la 0.8.21
+## Cadence de la 0.8.22
 
-| Essai sous Geolith MVS | Images par seconde en moyenne |
-| --- | ---: |
-| [Solo, circuit 01](mesures/solo-0821.log) | 50,001 |
-| [Duo, circuit 04](mesures/duo-0821.log) | 50,052 |
-| [Deux cockpits, circuit 04](mesures/cockpit-0821.log) | 50,004 |
+| Essai sous Geolith MVS | Circuits | Images par seconde en moyenne |
+| --- | ---: | ---: |
+| Solo | 33 | 49,9986 |
+| Duo avec changements de caméra | 33 | 50,0521 |
+| Deux cockpits | 33 | 50,0014 |
 
-Les tests sous Musashi couvrent aussi les 33 circuits en solo et en duo pour comparer [les caméras](mesures/cameras-0821.csv) et [les optimisations IR68](mesures/generic-0821.csv).
+[Changements de page sous Geolith](mesures/0822/fps.csv) · [Cycles sous Musashi](mesures/0822/cpu.csv) · [Capacité logique de la cartouche](mesures/0822/mvs.log)
 
 ## Commandes
 
@@ -51,6 +46,11 @@ Les sprites dérivent du modèle [Lotus Esprit Turbo 1983 de esprit3d.website](h
 
 <details>
 <summary>Comparatifs et mesures des éditions précédentes</summary>
+
+### 0.8.21 · Départs et contacts
+
+[Vidéo solo](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/download/v0.8.21/Lotus-Collisions-Amiga-NeoGeo.mp4) · [Dossier de validation](neo/validation-0821.md)
+
 
 ## Cockpit duo · de la 0.8.14 à la 0.8.16
 
@@ -159,13 +159,13 @@ La caméra de poursuite reste haute en solo et se rapproche du sol à deux. Le j
 
 ## Construire la ROM
 
-Avec le kit Linux, les sources publiques d’IR68 et Pasmo, la compilation reproduit la ROM publiée octet par octet. Voir les [versions des outils et le détail de la correction](neo/validation-0821.md#reproduire-la-rom-publiée-avec-ir68-public). Depuis la racine du jeu, avec le dépôt IR68 voisin, lancer les commandes suivantes.
+Avec le kit Linux, les sources publiques d’IR68 et Pasmo, la compilation reproduit la ROM de travail octet par octet. Voir les [versions des outils et le détail de la correction](neo/validation-0821.md#reproduire-la-rom-publiée-avec-ir68-public). Depuis la racine du jeu, avec le dépôt IR68 voisin, lancer les commandes suivantes.
 
 ~~~bash
 export IR68_KIT=/chemin/vers/le/kit
 export IR68_SOURCE="$(cd ../ir68/neogeo && pwd)"
 bash neo/build.sh
-sha256sum -c neo/rom-0821.sha256
+sha256sum -c neo/rom-0822.sha256
 ~~~
 
 Le script prépare les tuiles et les circuits avec Rust, compile le programme pour le MC68000 et produit `target/neo/Lotus-the-tribute.neo`. Les banques graphiques sont incluses. [Prérequis, tests et structure de la cartouche](neo/README.md#chaîne-de-compilation) · [Générateur de code local](neo/codegen/race68.py)

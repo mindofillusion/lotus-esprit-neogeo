@@ -233,6 +233,65 @@ pub fn export_neo(out: &std::path::Path) {
             a.image(80, 96, &p, &rect(&v, 40, 16, 80, 96));
         }
     }
+    // Left / right chevrons and pit boards. The masks use the same
+    // column pitch and ground anchors as the four landscape sets.
+    a.palette(87, &[0, 0x12141a, 0xd7e2e8, 0xffc32a, 0x6a7280, 0xffffff]);
+    const SPANNER: [&[u8; 12]; 12] = [
+        b"       ##   ", b"      ##   #", b"      ##  ##", b"      ######",
+        b"     ###### ", b"    ###     ", b"   ###      ", b"  ###       ",
+        b" ####       ", b"## ##       ", b"####        ", b" ##         ",
+    ];
+    for sign in 0..3 {
+        for w in [8i32, 13, 20, 27, 35, 46, 57, 64] {
+            let mut cells = [0; 80 * 96];
+            let h = w * 2 / 3;
+            let stem = (w / 4).max(2);
+            for y in 96-stem..96 {
+                for x in 40-w/20..=40+w/20 {
+                    cells[(y*80+x) as usize] = if x < 40 { 4 } else { 1 };
+                }
+            }
+            for y in 0..h {
+                for x in 0..w {
+                    let ix = x*24/w;
+                    let iy = y*12/h;
+                    let ink = if sign == 2 {
+                        if x==0 || y==0 || y==h-1 || x==w-1 ||
+                            (6..18).contains(&ix) && SPANNER[iy as usize][(ix-6) as usize]==b'#' {
+                            1
+                        } else { 3 }
+                    } else {
+                        let shift = 5-(iy-5).abs();
+                        let u = if sign == 0 { 23-ix } else { ix };
+                        if (3..8).contains(&(u-shift)) || (13..18).contains(&(u-shift)) {
+                            if y<h/3 {5} else {2}
+                        } else {1}
+                    };
+                    cells[((96-h-stem+y)*80 + 40-w/2+x) as usize] = ink;
+                }
+            }
+            a.tiles(80,96,&cells);
+        }
+    }
+    // Two road hazards share the same silhouettes at four depths.
+    a.mark("PATCHES");
+    a.palette(85, &[0, 0x10101a, 0x2d273c, 0x54516c, 0x85819a]);
+    a.palette(86, &[0, 0x243450, 0x456582, 0x6896ae, 0xc3e7ec]);
+    for w in [5i32, 10, 16, 23] {
+        let mut pixels = [0u8; 48 * 16];
+        let h = (w + 3) / 5;
+        for y in -h..=h {
+            for x in -w..=w {
+                let r = x*x*h*h + y*y*w*w;
+                let noise = (x*37 + y*19 + x*y*7) & 31;
+                if 32*r <= w*w*h*h*(27 + (noise & 7)) {
+                    pixels[((y+9)*48+x+24) as usize] =
+                        if y < 0 && noise < 6 { 4 } else if 2*r > w*w*h*h { 1 } else if noise < 10 { 3 } else { 2 };
+                }
+            }
+        }
+        a.tiles(48,16,&pixels);
+    }
     let mut tracks = Vec::new();
     let mut profiles = Vec::new();
     let mut physics = Vec::new();

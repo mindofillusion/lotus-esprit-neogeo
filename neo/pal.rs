@@ -60,6 +60,7 @@ pub struct Player {
     pub lock: i16,
     pub x: i32,
     pub ground: i16,
+    pub sample: i16,
     pub kick: i16,
     pub feedback: i16,
 }
@@ -69,6 +70,7 @@ pub const START: Player = Player {
     lock: 0,
     x: 0,
     ground: 0,
+    sample: 0,
     kick: 0,
     feedback: 0,
 };
@@ -148,7 +150,12 @@ impl Player {
         } else {
             self.lock as i32 * radius as i32 * 5
         };
-        self.x =
-            (self.x + sideways + curve as i32 * 24 * out as i32).clamp(-(384 << 16), 384 << 16);
+        let next = self.x + sideways + curve as i32 * 24 * out as i32;
+        // The negative stop retains the high fractional end of its cell.
+        self.x = if next < -(384 << 16) {
+            -(383 << 16) - 1
+        } else {
+            next.min(384 << 16)
+        };
     }
 }

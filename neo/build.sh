@@ -11,7 +11,7 @@ export IR68_SOURCE="$root"
 source ./env.sh
 mkdir -p "$dst/codegen"
 cp "$src"/codegen/*.py "$src"/codegen/*.s "$dst/codegen/"
-cp "$src/../data/corridors.bin" "$src/../src/body.rs" "$src/cart.rs" "$src/motor.rs" "$src/pal.rs" "$src/engine.asm" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
+cp "$src/../data/corridors.bin" "$src/../data/roadside.bin" "$src/../src/body.rs" "$src/cart.rs" "$src/motor.rs" "$src/pal.rs" "$src/engine.asm" "$src/bank.rs" "$src/pack.py" "$src/link.py" console/{header.inc,startup.s} "$dst/"
 export PYTHONPATH="$root/console:$PYTHONPATH" IR68_VASM="${IR68_VASM:-$IR68_KIT/vasmm68k_mot}"
 args=(--edition=2021 --target m68k-unknown-linux-gnu -Ctarget-cpu=M68000 -Crelocation-model=static -Copt-level=1 -Ccode-model=large -Cpanic=abort -Coverflow-checks=off -Ccodegen-units=1 --crate-type=rlib --extern core="$IR68_KIT/lab/IR68/libcore-m68k.rmeta" --extern compiler_builtins="$IR68_KIT/lab/IR68/libcompiler_builtins-m68k.rmeta" -L "dependency=$IR68_KIT/lab/IR68")
 export PYTHONPATH="$root/port/ir68_codegen:$PYTHONPATH"

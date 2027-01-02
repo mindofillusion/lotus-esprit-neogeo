@@ -51,6 +51,7 @@ def tick(j=0,k=0):
  if fleet and state[0]==1 and state[3]>=150 and not C.string_at(d.workram()+ram_base+336,2)[1]:
   fleet.write(C.string_at(d.workram()+ram_base+16,20*16))
 def snap(name):
+ if "LOTUS_TRIAL" in os.environ:return
  b=C.string_at(pic,320*224*4)
  def chunk(n,v):return struct.pack('>I',len(v))+n+v+struct.pack('>I',zlib.crc32(n+v))
  u=bytearray(320*224*3);u[::3]=b[2::4];u[1::3]=b[1::4];u[2::3]=b[0::4]
@@ -422,14 +423,18 @@ press(128);assert state[0]==3
 press(16);assert state[0]==0
 press(4);assert state[1]==32
 press(8);assert state[1]==0
-if pair and 'full' not in sys.argv:
+trial_only = os.environ.get("LOTUS_TRIAL")
+if trial_only is not None:
+ assert 0<=int(trial_only)<33
+ for _ in range(int(trial_only)):press(8)
+elif pair and 'full' not in sys.argv:
  for _ in range(3):press(8)
 press(16)
 assert state[0]==1 and state[2]==1+int(pair)
 snap('twins' if pair else 'grid')
-assert (me[:2],peer[:2])==((0,-33),((0,33) if pair else (16,33))),(me,peer)
-for trial in range(33 if 'full' in sys.argv else 1):
- assert state[1]==(3 if pair and 'full' not in sys.argv else trial)
+assert (me[:2],peer[:2])==((0,-33),(16384//(8*Path("target/neo/physics.bin").read_bytes()[514*state[1]]),33)),(me,peer)
+for trial in ([int(trial_only)] if trial_only is not None else range(33 if 'full' in sys.argv else 1)):
+ assert state[1]==(3 if trial_only is None and pair and 'full' not in sys.argv else trial)
  if trial==0:
   go(240,16)
   press(128);saved=me
