@@ -1,12 +1,12 @@
-# Cartouche Lotus 0.8.22
+# Cartouche Lotus 0.8.23
 
-[Retour au jeu](../README.md) · [Essais solo et duo 0.8.22](validation-0822.md) · [Contacts et télémétrie](validation-0821.md) · [Conduite et volant](validation-0820.md)
+[Retour au jeu](../README.md) · [Vitesse et visibilité](validation-0823.md) · [Essais solo et duo 0.8.22](validation-0822.md) · [Contacts et télémétrie](validation-0821.md) · [Conduite et volant](validation-0820.md)
 
 Pour vérifier la version compilée, lancer depuis la racine du dépôt les commandes suivantes avec IR68_KIT et GEO_CORE configurés. Si les sources publiques sont séparées du kit, définir aussi IR68_SOURCE vers leur dossier neogeo. [Reproduction de la ROM et contrôle SHA-256](validation-0821.md#reproduire-la-rom-publiée-avec-ir68-public). Le test de télémétrie utilise les relevés fournis, sans disquette ni BIOS Amiga.
 
 ~~~bash
 bash neo/build.sh
-sha256sum -c neo/rom-0822.sha256
+sha256sum -c neo/rom-0823.sha256
 python3 neo/check_mvs.py
 python3 neo/probe.py
 python3 neo/test.py

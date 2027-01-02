@@ -245,7 +245,7 @@ pub fn export_neo(out: &std::path::Path) {
         for w in [8i32, 13, 20, 27, 35, 46, 57, 64] {
             let mut cells = [0; 80 * 96];
             let h = w * 2 / 3;
-            let stem = (w / 4).max(2);
+            let stem = if w >= 20 { w / 3 } else { (w / 4).max(2) };
             for y in 96-stem..96 {
                 for x in 40-w/20..=40+w/20 {
                     cells[(y*80+x) as usize] = if x < 40 { 4 } else { 1 };
@@ -271,6 +271,43 @@ pub fn export_neo(out: &std::path::Path) {
                 }
             }
             a.tiles(80,96,&cells);
+        }
+    }
+    // One column per distant prop. Keep the centre and the contact row
+    // fixed as the silhouette approaches the normal 20-pixel pose.
+    a.mark("DISTANT");
+    for (theme, seed) in [(1, 1), (0, 1), (2, 1), (4, 1)] {
+        let mut p = vec![0, 0x1c2010];
+        p.extend(art::prop(theme, seed).1);
+        for w in [4, 6, 9, 13] {
+            v.pixels.fill(0x1000000);
+            v.prop(theme, seed, 80, 112, w, 0);
+            a.image(16, 16, &p, &rect(&v, 72, 96, 16, 16));
+        }
+    }
+    for sign in 0..3 {
+        for w in [5usize, 7, 9, 13] {
+            let mut cells = [0; 256];
+            let h = w * 2 / 3;
+            let stem = (w + 1) / 2;
+            for y in 16-stem..16 { cells[16*y+8] = 1; }
+            for y in 0..h {
+                for x in 0..w {
+                    let ix = (2*x+1)*12/w;
+                    let iy = (2*y+1)*6/h;
+                    let ink = if sign == 2 {
+                        if (6..18).contains(&ix) && SPANNER[iy][ix-6]==b'#' { 1 } else { 3 }
+                    } else {
+                        let shift = 5usize.saturating_sub(iy.abs_diff(5));
+                        let u = if sign == 0 { 23-ix } else { ix };
+                        if (3+shift..8+shift).contains(&u) || (13+shift..18+shift).contains(&u) {
+                            5
+                        } else { 1 }
+                    };
+                    cells[(16-h-stem+y)*16 + 8-w/2+x] = ink;
+                }
+            }
+            a.tiles(16,16,&cells);
         }
     }
     // Two road hazards share the same silhouettes at four depths.

@@ -1,0 +1,7 @@
+test,player,version,tick,seconds,yellow_pixels
+run1,1,0.8.22,247,4.94,53
+run1,1,0.8.23,79,1.58,12
+curve2,1,0.8.22,275,5.5,25
+curve2,1,0.8.23,79,1.58,12
+curve2,2,0.8.22,258,5.16,29
+curve2,2,0.8.23,60,1.2,12

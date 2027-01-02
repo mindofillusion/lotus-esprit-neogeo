@@ -1,12 +1,20 @@
 # Lotus Esprit Turbo Challenge : the tribute
 
-**Neo Geo · Rust et IR68 · 0.8.22 · Version de travail**
+**Neo Geo · Rust et IR68 · 0.8.23 · Version de travail**
 
-[Essais Amiga et Neo Geo](neo/validation-0822.md) · [Mesures](mesures/0822) · [Empreinte de la ROM](neo/rom-0822.sha256) · [Dernière publication 0.8.21](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.21)
+[Défilement et décors](neo/validation-0823.md) · [Essais Amiga et Neo Geo](neo/validation-0822.md) · [Mesures](mesures/0823) · [Empreinte de la ROM](neo/rom-0823.sha256) · [Dernière publication 0.8.21](https://github.com/mindofillusion/lotus-esprit-neogeo/releases/tag/v0.8.21)
 
 33 circuits, 20 voitures, deux tours par course. Le solo occupe tout l’écran en 320 × 224 pixels. En duo, chaque pilote choisit indépendamment sa caméra.
 
-## Italie avec les adversaires
+## Défilement et visibilité en 0.8.23
+
+Sur le circuit italien, les bandes au sol défilent 2,86 fois plus vite à vitesse égale. La projection examine huit segments de piste devant le pilote. Au départ, les premiers panneaux des stands deviennent visibles 3,36 s plus tôt en solo et près de quatre secondes plus tôt en duo. Les [mesures](neo/validation-0823.md) portent sur des commandes identiques avec le trafic actif.
+
+[![Italie en solo avec un agrandissement du point de fuite](docs/neo/0823/solo.png)](docs/neo/0823/solo.png)
+
+[Arbres](docs/neo/0823/arbres.png) · [Pleine vitesse](docs/neo/0823/vitesse.png) · [Duo](docs/neo/0823/duo.png)
+
+## Italie avec les adversaires en 0.8.22
 
 La 0.8.22 recale le départ du second joueur, les contacts de bord de piste et la lecture du sol en écran partagé. La projection et les collisions utilisent désormais les mêmes emplacements pour les panneaux et les obstacles.
 
@@ -18,9 +26,9 @@ Sur les deux tours du test solo, les 3 898 relevés du pilote concordent avec le
 
 ## Musique et moteurs
 
-**Turbo Injection** accompagne les circuits de jour et **Midnight Express** le circuit de nuit. Les deux projets [Tracker68](neo/music) utilisent le profil instrumental du YM2610. Les jalons permettent de reprendre une phrase ou de bifurquer vers une autre section pendant que les moteurs restent actifs. [Fonctionnement d’Audio68](https://github.com/mindofillusion/ir68/blob/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo/port/audio68/Interactif.md) · [Tests de jour](mesures/0822/day.log) · [Tests de nuit](mesures/0822/night.log)
+**Turbo Injection** accompagne les circuits de jour et **Midnight Express** le circuit de nuit. Les deux projets [Tracker68](neo/music) utilisent le profil instrumental du YM2610. Les jalons permettent de reprendre une phrase ou de bifurquer vers une autre section pendant que les moteurs restent actifs. [Fonctionnement d’Audio68](https://github.com/mindofillusion/ir68/blob/66bb646bebd8c97d8ccbf876d7a0363a1b8bfe61/neogeo/port/audio68/Interactif.md) · [Tests de jour](mesures/0823/day.log) · [Tests de nuit](mesures/0823/night.log)
 
-## Cadence de la 0.8.22
+## Cadence de la 0.8.23
 
 | Essai sous Geolith MVS | Circuits | Images par seconde en moyenne |
 | --- | ---: | ---: |
@@ -28,7 +36,7 @@ Sur les deux tours du test solo, les 3 898 relevés du pilote concordent avec le
 | Duo avec changements de caméra | 33 | 50,0521 |
 | Deux cockpits | 33 | 50,0014 |
 
-[Changements de page sous Geolith](mesures/0822/fps.csv) · [Cycles sous Musashi](mesures/0822/cpu.csv) · [Capacité logique de la cartouche](mesures/0822/mvs.log)
+[Changements de page sous Geolith](mesures/0823/fps.csv) · [Cycles sous Musashi](mesures/0823/cpu.csv) · [Capacité logique de la cartouche](mesures/0823/mvs.log)
 
 ## Commandes
 
@@ -165,7 +173,7 @@ Avec le kit Linux, les sources publiques d’IR68 et Pasmo, la compilation repro
 export IR68_KIT=/chemin/vers/le/kit
 export IR68_SOURCE="$(cd ../ir68/neogeo && pwd)"
 bash neo/build.sh
-sha256sum -c neo/rom-0822.sha256
+sha256sum -c neo/rom-0823.sha256
 ~~~
 
 Le script prépare les tuiles et les circuits avec Rust, compile le programme pour le MC68000 et produit `target/neo/Lotus-the-tribute.neo`. Les banques graphiques sont incluses. [Prérequis, tests et structure de la cartouche](neo/README.md#chaîne-de-compilation) · [Générateur de code local](neo/codegen/race68.py)

@@ -16,6 +16,8 @@ from garde68 import check
 # SHA-256 of the generic assembly, including symbol references. Revalidate
 # against the generic build with replay.py before updating any fingerprint.
 EXPECTED = {
+    "resolve": "e75d67dd2b1cf77290e7f7d4b6c29b194385825f2a6d457ebc518c01040e257c",
+    "rival": "bb4d81992ffd89f5c1771f9884f73702380a11953e59ec422b940dc7a62f2f31",
     "vehicle": "f168e103dffea8f780470e7f098cb49d8430a090148985bcb2d244264704c833",
 }
 
@@ -103,12 +105,23 @@ def lower(folder):
     selected = []
 
     def slot(match):
+        if match[1] == "TRANSVERSE":
+            def pixel(x):
+                m = abs(x)
+                a = (m * 133 + 128) >> 8 if m <= 208 else 108 + ((m - 208) >> 3)
+                return str(-a if x < 0 else a)
+            return "\n".join(".byte " + ",".join(pixel(x) for x in range(i,i+16))
+                             for i in range(-256,256,16))
+        if match[1] == "BOUNDS":
+            return re.search(r"\.Lalloc_\w+", source)[0]
         name = re.search(symbol(match[1]), original, re.M)
         if not name:
             raise ValueError("Missing symbol " + match[1])
         return name[1]
 
     for kernel, key, dependencies in (
+        ("rivals68", "rival", ()),
+        ("order68", "resolve", ()),
         ("columns68", "vehicle", ()),
     ):
         source = verified(original, key)
@@ -116,7 +129,7 @@ def lower(folder):
             print("IR68: generic", key)
             continue
         template = Path(__file__).with_name(kernel + ".s").read_text()
-        result = result.replace(source, re.sub("@([A-Z]+)", slot, template), 1)
+        result = result.replace(source, re.sub("@([A-Z_]+)", slot, template), 1)
         selected.append(kernel)
 
     if not os.environ.get("LOTUS_GENERIC_UPLOAD"):

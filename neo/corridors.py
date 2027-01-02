@@ -29,14 +29,14 @@ for num, (a, b) in enumerate(zip(offsets, offsets[1:]), 1):
     track += 12*size
     slots = b"".join(contact(k,x) for row in blocks
                      for k,x in struct.iter_unpack(">Bb",row[2:10]))
-    # Skip up to eight empty slots at a time without crossing the lap.
+    # Skip up to 32 empty slots at a time without crossing the lap.
     slots = bytearray(slots)
     run = 0
     for i in range(len(slots)-2, -1, -2):
         if slots[i+1]:
             run = 0
         else:
-            run = min(run+1, 8)
+            run = min(run+1, 32)
             slots[i] = run
     roadside += slots.ljust(2048,b"\0")
     lo, hi = -10, 10

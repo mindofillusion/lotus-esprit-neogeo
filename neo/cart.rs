@@ -1311,7 +1311,7 @@ unsafe extern "C" fn scenery(
 ) {
     let low = depth == 40;
     // Project the same markers tested by verge(), using the convoy's
-    // ground plane. Keep at most two nearby objects per viewport.
+    // ground plane. Eight segments fit 32 quarter-segment slots.
     let mut here = (motion(id).raw + LAP_RAW - 344064) as u32;
     if here >= LAP_RAW as u32 {
         here -= LAP_RAW as u32;
@@ -1322,9 +1322,9 @@ unsafe extern "C" fn scenery(
     let slots = (LAP_RAW >> 14) as u16;
     let mut slot = ((here + 16383) >> 14) as u16;
     let phase = ((here.wrapping_neg() & 16383) * 3 >> 10) as u16;
-    let mut budget: u16 = if cockpit != 0 { 1 } else { 2 };
+    let mut budget: u16 = if cockpit != 0 { 3 } else if low { 4 } else { 6 };
     let mut count = 0;
-    while count < 8 && budget > 0 {
+    while count < 32 && budget > 0 {
         if slot >= slots { slot = 0; }
         let marker = roadside(slot);
         let hit = *marker.add(1) as u16;
@@ -1339,7 +1339,26 @@ unsafe extern "C" fn scenery(
         count += 1;
         let u = *DIST.get_unchecked(z >> 2) as i16;
         let foot = horizon + ((depth * u) >> 7);
+        if u < 32 && hit != 1 && hit < 162 {
+            let board = hit >= 128;
+            let bank = if board { 4 + (hit - 128).min(2) } else { theme };
+            let palette = if board { 87 } else { 48 + theme };
+            let level = *[0u16,0,0,1,2,2,3,3].get_unchecked((u >> 2) as usize);
+            let x = axis(lane, fine, turn, u) + ((*marker as i8 as i16 * u) >> 4);
+            let first = FIRST + PAGE - 1;
+            *core::ptr::addr_of_mut!(YLIST).cast::<u16>().add((FIRST-1) as usize)
+                = ((520-y-foot) as u16) << 7 | 1;
+            FIRST += 1;
+            addr(0x8400 + first);
+            put(((x - 8) as u16) << 7);
+            addr(first << 6);
+            put((DISTANT - SAVED) as u16 + bank * 4 + level);
+            put(palette << 8);
+            budget -= 1;
+            continue;
+        }
         let patch = hit >= 162;
+        if patch && u < 16 { continue; }
         let sz = ((u >> 4) as u16).min(if low { 3 } else { 7 });
         let trim = *[2u16, 2, 1, 1, 1, 1, 0, 0].get_unchecked(sz as usize);
         let mut offset = if hit == 1 { -18 } else { *marker as i8 as i16 };
@@ -1407,7 +1426,10 @@ unsafe fn render(id: u16) {
     let turn = (aim + fine + 4) >> 3;
     let mirrored = turn < 0;
     let side = if mirrored { -lane } else { lane };
-    let idx = ((turn.abs() * 17 + 8 + side) * 4) as u16 + ((p.z >> 4) & 3);
+    // 16384 raw units per marker slot = 48 units on the ground plane.
+    // Only the low 17 bits contribute to the eight 16-unit road phases.
+    let scroll = ((motion(id).raw as u32 * 3) >> 10) as u16;
+    let idx = ((turn.abs() * 17 + 8 + side) * 4) as u16 + ((scroll >> 4) & 3);
     let base = if low { SPLIT } else { ASPHALT };
     let pitch = if low { 63 } else { 189 };
     let flag = if mirrored { 0x8000 } else { 0 };
@@ -1421,7 +1443,7 @@ unsafe fn render(id: u16) {
     );
     draw(
         base - SAVED + idx as u32 * pitch,
-        (if p.z & 64 == 0 { 88 } else { 128 }) + LOTUS.course + flag,
+        (if scroll & 64 == 0 { 88 } else { 128 }) + LOTUS.course + flag,
         -8 - fine,
         y + horizon,
         21,
@@ -1572,10 +1594,10 @@ unsafe fn render(id: u16) {
         number(26, row + 5, p.place);
     }
 }
-static DIST: [u8; 181] = {
-    let mut a = [0u8; 181];
+static DIST: [u8; 384] = {
+    let mut a = [0u8; 384];
     let mut k = 0;
-    while k < 181 {
+    while k < 384 {
         a[k] = (128 * 72 / (72 + k * 4)) as u8;
         k += 1;
     }
@@ -1628,7 +1650,7 @@ pub unsafe extern "C" fn ir68_frame() {
         number(17, 19, LOTUS.course + 1);
         text(29, 19, 2, &[48 + LOTUS.players as u8]);
         text(7, 21, 0, b"C  CREDITS   D  HELP");
-        text(7, 24, 2, b"RUST / IR68     V 0.8.22");
+        text(7, 24, 2, b"RUST / IR68     V 0.8.23");
         if edge & 16 != 0 {
             start();
         } else if edge & 64 != 0 {
